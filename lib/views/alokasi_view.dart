@@ -14,7 +14,7 @@ class AlokasiView extends GetView<AlokasiController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
+      backgroundColor: AppColors.bgHeader,
       body: SafeArea(
         child: Column(
           children: [
@@ -32,7 +32,7 @@ class AlokasiView extends GetView<AlokasiController> {
               child: Container(
                 width: double.infinity,
                 decoration: const BoxDecoration(
-                  color: AppColors.sheetWhite,
+                  color: AppColors.bgCanvas,
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(16),
                     topRight: Radius.circular(16),
@@ -58,13 +58,13 @@ class AlokasiView extends GetView<AlokasiController> {
                                   Icon(
                                     Icons.pie_chart_outline,
                                     size: 48,
-                                    color: Colors.grey,
+                                    color: AppColors.textMuted,
                                   ),
                                   SizedBox(height: 8),
                                   Text(
                                     'Masukkan pendapatan terlebih dahulu',
                                     style: TextStyle(
-                                      color: Colors.grey,
+                                      color: AppColors.textMuted,
                                       fontSize: 14,
                                     ),
                                   ),
@@ -96,7 +96,7 @@ class AlokasiView extends GetView<AlokasiController> {
                                 titleStyle: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                                  color: AppColors.brandOnPrimary,
                                 ),
                               ),
                             );
@@ -107,15 +107,15 @@ class AlokasiView extends GetView<AlokasiController> {
                                 (remaining / income) * 100;
                             sections.add(
                               PieChartSectionData(
-                                color: Colors.grey.shade300,
+                                color: AppColors.trackBar,
                                 value: remaining,
                                 title:
                                     '${remainingPercentage.toStringAsFixed(0)}%',
                                 radius: 40,
-                                titleStyle: TextStyle(
+                                titleStyle: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.grey.shade700,
+                                  color: AppColors.textMuted,
                                 ),
                               ),
                             );
@@ -160,7 +160,7 @@ class AlokasiView extends GetView<AlokasiController> {
                                     item.name,
                                     style: const TextStyle(
                                       fontSize: 12,
-                                      color: Colors.black87,
+                                      color: AppColors.textPrimary,
                                     ),
                                   ),
                                 ],
@@ -172,8 +172,8 @@ class AlokasiView extends GetView<AlokasiController> {
                                 Container(
                                   width: 10,
                                   height: 10,
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade300,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.trackBar,
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -182,7 +182,7 @@ class AlokasiView extends GetView<AlokasiController> {
                                   'Sisa Belum Dialokasikan',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.blueGrey,
+                                    color: AppColors.textMuted,
                                   ),
                                 ),
                               ],
@@ -198,6 +198,10 @@ class AlokasiView extends GetView<AlokasiController> {
                         children: [
                           IconButton.filled(
                             onPressed: () => _showCategoryOverlay(context),
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.brandPrimary,
+                              foregroundColor: AppColors.brandOnPrimary,
+                            ),
                             tooltip: "Tambah kategori",
                             icon: const Icon(Icons.add),
                           ),
@@ -205,9 +209,32 @@ class AlokasiView extends GetView<AlokasiController> {
                             child: TextField(
                               controller: controller.incomeController,
                               keyboardType: TextInputType.number,
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                              ),
                               decoration: const InputDecoration(
+                                filled: true,
+                                fillColor: AppColors.bgInput,
                                 labelText: "Pendapatan (Rp)",
-                                border: OutlineInputBorder(),
+                                labelStyle: TextStyle(
+                                  color: AppColors.textMuted,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.borderInput,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.borderInput,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.brandPrimary,
+                                    width: 1.5,
+                                  ),
+                                ),
                                 isDense: true,
                               ),
                             ),
@@ -216,6 +243,13 @@ class AlokasiView extends GetView<AlokasiController> {
                             onPressed: () {
                               Get.toNamed(AppRoutes.rekomendasi);
                             },
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.bgSubtle,
+                              foregroundColor: AppColors.brandPrimary,
+                              side: const BorderSide(
+                                color: AppColors.borderAccent,
+                              ),
+                            ),
                             icon: const Icon(Icons.lightbulb_outline),
                             tooltip: "Rekomendasi",
                           ),
@@ -229,6 +263,7 @@ class AlokasiView extends GetView<AlokasiController> {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -236,13 +271,13 @@ class AlokasiView extends GetView<AlokasiController> {
                       Obx(() {
                         final selected = controller.selectedKategori;
                         if (selected.isEmpty) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 20),
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 20),
                             child: Center(
                               child: Text(
                                 'Belum ada kategori aktif. Klik tombol "Kategori" di atas.',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.grey.shade600),
+                                style: TextStyle(color: AppColors.textMuted),
                               ),
                             ),
                           );
@@ -255,10 +290,14 @@ class AlokasiView extends GetView<AlokasiController> {
                             final item = selected[index];
 
                             return Card(
+                              color: AppColors.bgSurface,
                               margin: const EdgeInsets.symmetric(vertical: 4),
-                              elevation: 1.0,
+                              elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
+                                side: const BorderSide(
+                                  color: AppColors.borderDefault,
+                                ),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.all(10.0),
@@ -277,6 +316,7 @@ class AlokasiView extends GetView<AlokasiController> {
                                             item.name,
                                             style: const TextStyle(
                                               fontWeight: FontWeight.w500,
+                                              color: AppColors.textPrimary,
                                             ),
                                           ),
                                           TextFormField(
@@ -287,10 +327,33 @@ class AlokasiView extends GetView<AlokasiController> {
                                                 .toInt()
                                                 .toString(),
                                             keyboardType: TextInputType.number,
+                                            style: const TextStyle(
+                                              color: AppColors.textPrimary,
+                                            ),
                                             decoration: const InputDecoration(
                                               isDense: true,
-                                              border: OutlineInputBorder(),
+                                              filled: true,
+                                              fillColor: AppColors.bgInput,
+                                              border: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: AppColors.borderInput,
+                                                ),
+                                              ),
+                                              enabledBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: AppColors.borderInput,
+                                                ),
+                                              ),
+                                              focusedBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: AppColors.brandPrimary,
+                                                  width: 1.5,
+                                                ),
+                                              ),
                                               prefixText: 'Rp ',
+                                              prefixStyle: TextStyle(
+                                                color: AppColors.textMuted,
+                                              ),
                                               contentPadding:
                                                   EdgeInsets.symmetric(
                                                     horizontal: 10,
@@ -312,7 +375,7 @@ class AlokasiView extends GetView<AlokasiController> {
                                     IconButton(
                                       icon: const Icon(
                                         Icons.delete_outline,
-                                        color: Colors.red,
+                                        color: AppColors.expense,
                                       ),
                                       onPressed: () =>
                                           controller.hideKategori(item.id),
@@ -339,15 +402,19 @@ class AlokasiView extends GetView<AlokasiController> {
     
     Get.bottomSheet(
       Container(
-        color: Colors.white,
+        color: AppColors.bgSurface,
         padding: const EdgeInsets.all(16),
         child: Wrap(
           children: [
             const Text(
               'Pilih Kategori Alokasi',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
             ),
-            const Divider(),
+            const Divider(color: AppColors.borderDefault),
             SizedBox(
               height: 300,
               child: Obx(() {
@@ -358,8 +425,13 @@ class AlokasiView extends GetView<AlokasiController> {
                   itemBuilder: (context, index) {
                     final kat = controller.kategoriList[index];
                     return CheckboxListTile(
+                      activeColor: AppColors.brandPrimary,
+                      checkColor: AppColors.brandOnPrimary,
                       secondary: Icon(kat.icon, color: kat.color),
-                      title: Text(kat.name),
+                      title: Text(
+                        kat.name,
+                        style: const TextStyle(color: AppColors.textPrimary),
+                      ),
                       value: kat.isSelected,
                       onChanged: (bool? value) {
                         controller.toggleSelection(kat.id, value);
@@ -373,6 +445,11 @@ class AlokasiView extends GetView<AlokasiController> {
             Align(
               alignment: Alignment.centerRight,
               child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.brandPrimary,
+                  foregroundColor: AppColors.brandOnPrimary,
+                  elevation: 0,
+                ),
                 onPressed: () => Get.back(),
                 child: const Text('Selesai'),
               ),

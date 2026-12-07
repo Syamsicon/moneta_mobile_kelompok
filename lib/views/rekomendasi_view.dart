@@ -13,13 +13,18 @@ class RekomendasiView extends GetView<RekomendasiController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
+      backgroundColor: AppColors.bgHeader,
       appBar: AppBar(
+        backgroundColor: AppColors.bgSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
         titleSpacing: 0,
         leading: IconButton(
-          icon: const Icon(Icons.chevron_left, color: Colors.black, size: 28),
+          icon: const Icon(
+            Icons.chevron_left,
+            color: AppColors.textPrimary,
+            size: 28,
+          ),
           onPressed: () {
             Get.back();
           },
@@ -27,17 +32,19 @@ class RekomendasiView extends GetView<RekomendasiController> {
         title: const Text(
           'Rekomendasi',
           style: TextStyle(
-            color: Colors.black,
+            color: AppColors.textPrimary,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
         ),
       ),
       body: Container(
-        decoration: BoxDecoration(color: AppColors.background),
+        decoration: const BoxDecoration(color: AppColors.bgCanvas),
         child: Obx(() {
           if (controller.isLoading.value) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.brandPrimary),
+            );
           }
 
           if (controller.errorMessage.value != null) {
@@ -45,9 +52,15 @@ class RekomendasiView extends GetView<RekomendasiController> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(controller.errorMessage.value!),
+                  Text(
+                    controller.errorMessage.value!,
+                    style: const TextStyle(color: AppColors.textMuted),
+                  ),
                   TextButton(
                     onPressed: controller.load,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.brandPrimary,
+                    ),
                     child: const Text('Coba lagi'),
                   ),
                 ],
@@ -73,7 +86,7 @@ class RekomendasiView extends GetView<RekomendasiController> {
                   const Divider(
                     height: 1,
                     thickness: 1,
-                    color: Color(0xFFE6E6E6),
+                    color: AppColors.borderDefault,
                   ),
                 ],
               ],
@@ -81,6 +94,7 @@ class RekomendasiView extends GetView<RekomendasiController> {
           }
 
           return RefreshIndicator(
+            color: AppColors.brandPrimary,
             onRefresh: controller.load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -110,11 +124,15 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFD3D3D3),
+      color: AppColors.bgSectionBar,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Text(
         judul,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
       ),
     );
   }
@@ -139,7 +157,8 @@ class _RekomendasiCard extends StatelessWidget {
       ..sort((a, b) => b.amount.compareTo(a.amount));
     final warna = [for(final kategori in entries) kategori.color];
 
-    return Padding(
+    return Container(
+      color: AppColors.bgSurface,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       child: Column(
         children: [
@@ -194,14 +213,23 @@ class _LegendRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: warna,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.black12, width: 0.5),
+              border: Border.all(color: AppColors.borderDefault, width: 0.5),
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(child: Text(nama, style: const TextStyle(fontSize: 11))),
+          Expanded(
+            child: Text(
+              nama,
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ),
           Text(
             '${persen.round()}%',
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
           ),
         ],
       ),
@@ -245,12 +273,6 @@ class _AlokasiPieChart extends StatelessWidget {
 }
 
 
-Color _shade(int i, int n) => Color.lerp(
-      const Color(0xFF000000),
-      const Color(0xFFEBEBEB),
-      n <= 1 ? 0 : i / (n - 1),
-    )!;
-
 class _PakaiButton extends StatelessWidget {
   const _PakaiButton({required this.onPressed, required this.isLoading});
 
@@ -264,10 +286,10 @@ class _PakaiButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: Colors.black54,
-          disabledForegroundColor: Colors.white70,
+          backgroundColor: AppColors.brandPrimary,
+          foregroundColor: AppColors.brandOnPrimary,
+          disabledBackgroundColor: AppColors.trackBar,
+          disabledForegroundColor: AppColors.textMuted,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 28),
           shape: const StadiumBorder(),
@@ -279,7 +301,7 @@ class _PakaiButton extends StatelessWidget {
                 height: 12,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Colors.white,
+                  color: AppColors.brandOnPrimary,
                 ),
               )
             : const Text('Pakai'),
