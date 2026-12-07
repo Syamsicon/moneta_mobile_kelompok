@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../controllers/registrasi_controller.dart';
 import '../theme/app_text_styles.dart';
 import '../theme/app_colors.dart';
+import '../widgets/moneta_logo.dart';
 
 class RegistrasiView extends GetView<RegistrasiController> {
   const RegistrasiView({super.key});
@@ -14,7 +15,7 @@ class RegistrasiView extends GetView<RegistrasiController> {
     var isLoginLinkHovered = false;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
@@ -34,24 +35,14 @@ class RegistrasiView extends GetView<RegistrasiController> {
                       // Moneta Logo / Icon Section[cite: 1]
                       Column(
                         children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.black, width: 1.5),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Center(
-                              child: Text(
-                                'Icon',
-                                style: AppTextStyles.icon,
-                              ),
-                            ),
-                          ),
+                          const MonetaLogo(),
                           const SizedBox(height: 6),
                           Text(
                             'MONETA',
-                            style: AppTextStyles.icon,
+                            style: AppTextStyles.icon.copyWith(
+                              color: AppColors.brandPrimary,
+                              fontSize: 20,
+                            ),
                           ),
                         ],
                       ),
@@ -77,21 +68,24 @@ class RegistrasiView extends GetView<RegistrasiController> {
                       SizedBox(height: 8),
                       TextField(
                         controller: controller.nameController,
+                        style: AppTextStyles.input,
                         decoration: InputDecoration(
+                          filled: true,
+                          fillColor: AppColors.bgInput,
                           hintText: 'Ikan',
                           hintStyle: AppTextStyles.hint,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Colors.black),
+                            borderSide: const BorderSide(color: AppColors.borderInput),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Colors.black),
+                            borderSide: const BorderSide(color: AppColors.borderInput),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Colors.black, width: 1.5),
+                            borderSide: const BorderSide(color: AppColors.brandPrimary, width: 1.5),
                           ),
                         ),
                       ),
@@ -105,21 +99,24 @@ class RegistrasiView extends GetView<RegistrasiController> {
                       TextField(
                         controller: controller.emailController,
                         keyboardType: TextInputType.emailAddress,
+                        style: AppTextStyles.input,
                         decoration: InputDecoration(
+                          filled: true,
+                          fillColor: AppColors.bgInput,
                           hintText: 'ikan@gmail.com',
                           hintStyle: AppTextStyles.hint,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Colors.black),
+                            borderSide: const BorderSide(color: AppColors.borderInput),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Colors.black),
+                            borderSide: const BorderSide(color: AppColors.borderInput),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Colors.black, width: 1.5),
+                            borderSide: const BorderSide(color: AppColors.brandPrimary, width: 1.5),
                           ),
                         ),
                       ),
@@ -133,21 +130,24 @@ class RegistrasiView extends GetView<RegistrasiController> {
                       TextField(
                         controller: controller.passwordController,
                         obscureText: true,
+                        style: AppTextStyles.input,
                         decoration: InputDecoration(
+                          filled: true,
+                          fillColor: AppColors.bgInput,
                           hintText: '123345',
                           hintStyle: AppTextStyles.hint,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Colors.black),
+                            borderSide: const BorderSide(color: AppColors.borderInput),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Colors.black),
+                            borderSide: const BorderSide(color: AppColors.borderInput),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Colors.black, width: 1.5),
+                            borderSide: const BorderSide(color: AppColors.brandPrimary, width: 1.5),
                           ),
                         ),
                       ),
@@ -195,8 +195,8 @@ class RegistrasiView extends GetView<RegistrasiController> {
                           controller.register();
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.black,
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.brandPrimary,
+                          foregroundColor: AppColors.brandOnPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(24),
@@ -215,8 +215,9 @@ class RegistrasiView extends GetView<RegistrasiController> {
                           exit(0); // Exit the app
                         },
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.black,
-                          side: const BorderSide(color: Colors.black, width: 1),
+                          backgroundColor: AppColors.bgSurface,
+                          foregroundColor: AppColors.textPrimary,
+                          side: const BorderSide(color: AppColors.borderInput, width: 1),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(24),
@@ -224,7 +225,9 @@ class RegistrasiView extends GetView<RegistrasiController> {
                         ),
                         child: Text(
                           'Keluar',
-                          style: AppTextStyles.buttonSecondary,
+                          style: AppTextStyles.buttonSecondary.copyWith(
+                            color: AppColors.textPrimary,
+                          ),
                       ),
                     ),
                   ],
