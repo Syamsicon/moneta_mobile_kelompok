@@ -25,32 +25,32 @@ class AppTextStyles {
         fontSize: 14,
         fontStyle: FontStyle.italic,
         fontWeight: FontWeight.normal,
-        color: AppColors.textSecondary,
+        color: AppColors.textPlaceholder,
       );
 
   static TextStyle get buttonPrimary => GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        color: Colors.white,
+        color: AppColors.brandOnPrimary,
       );
 
   static TextStyle get buttonSecondary => GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        color: Colors.black,
+        color: AppColors.brandPrimary,
       );
 
   static TextStyle link({required bool isHovered}) => GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w500,
-        color: isHovered ? AppColors.textPrimary : AppColors.grey,
+        color: isHovered ? AppColors.brandPrimary : AppColors.textMuted,
       );
 
   // Dashboard styles
   static TextStyle get navPill => GoogleFonts.inter(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: Colors.white,
+        color: AppColors.brandOnPrimary,
       );
 
   static TextStyle get userName => GoogleFonts.inter(
@@ -62,7 +62,7 @@ class AppTextStyles {
   static TextStyle get dateSubtitle => GoogleFonts.inter(
         fontSize: 12,
         fontWeight: FontWeight.normal,
-        color: AppColors.textPrimary,
+        color: AppColors.textMuted,
       );
 
   static TextStyle get avatarInitial => GoogleFonts.inter(
@@ -86,25 +86,25 @@ class AppTextStyles {
   static TextStyle get merchantDetail => GoogleFonts.inter(
         fontSize: 12,
         fontWeight: FontWeight.normal,
-        color: AppColors.textPrimary,
+        color: AppColors.textMuted,
       );
 
   static TextStyle get amount => GoogleFonts.inter(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: AppColors.textPrimary,
+        color: AppColors.expense,
       );
 
   static TextStyle get linkAction => GoogleFonts.inter(
         fontSize: 12,
         fontWeight: FontWeight.w500,
-        color: AppColors.textPrimary,
+        color: AppColors.brandPrimary,
       );
 
   static TextStyle get quickAdd => GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        color: Colors.white,
+        color: AppColors.brandOnPrimary,
       );
   static TextStyle get icon => GoogleFonts.inter(
         fontSize: 9,
@@ -114,7 +114,7 @@ class AppTextStyles {
   static TextStyle get hint => GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.normal,
-        color: AppColors.grey,
+        color: AppColors.textPlaceholder,
         fontStyle: FontStyle.italic,
       );
 }
