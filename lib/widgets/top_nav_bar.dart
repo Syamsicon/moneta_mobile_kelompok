@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/route_manager.dart';
 import 'package:moneta/routes/app_routes.dart';
 
+import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
 class _NavItem {
@@ -51,7 +52,7 @@ class TopNavBar extends StatelessWidget {
     }
 
     return Container(
-      color: Colors.black,
+      color: AppColors.bgHeader,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(children: children),
     );
@@ -63,10 +64,11 @@ class TopNavBar extends StatelessWidget {
       height: 44,
       alignment: Alignment.center,
       decoration: BoxDecoration(
+        color: AppColors.brandPrimary,
         borderRadius: BorderRadius.circular(50),
-        border: Border.all(color: Colors.white, width: 1),
+        border: Border.all(color: AppColors.heroPillStroke, width: 1),
       ),
-      child: Icon(item.icon, size: 22, color: Colors.white),
+      child: Icon(item.icon, size: 22, color: AppColors.brandOnPrimary),
     );
   }
 
@@ -79,9 +81,14 @@ class TopNavBar extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(50),
-          border: Border.all(color: Colors.white, width: 1),
+          border: Border.all(color: AppColors.navInactiveBorder, width: 1),
         ),
-        child: Text(item.label, style: AppTextStyles.navPill),
+        child: Text(
+          item.label,
+          style: AppTextStyles.navPill.copyWith(
+            color: AppColors.navInactiveText,
+          ),
+        ),
       ),
     );
   }

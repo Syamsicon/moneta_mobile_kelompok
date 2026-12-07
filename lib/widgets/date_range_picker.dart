@@ -56,13 +56,9 @@ class _DateRangePickerScreenState extends State<DateRangePickerScreen> {
       children: [
         Row(
           children: [
-            const Text(
+            Text(
               'Range: ',
-              style: TextStyle( //sectionTitle
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
+              style: AppTextStyles.sectionTitle,
             ),
             Text(
               dateDisplayString,
@@ -76,11 +72,15 @@ class _DateRangePickerScreenState extends State<DateRangePickerScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey.shade400),
+              border: Border.all(color: AppColors.borderAccent),
               borderRadius: BorderRadius.circular(8),
-              color: Colors.grey.shade50,
+              color: AppColors.bgSubtle,
             ),
-            child: const Icon(Icons.calendar_month, size: 20, color: Colors.blue),
+            child: const Icon(
+              Icons.calendar_month,
+              size: 20,
+              color: AppColors.brandPrimary,
+            ),
           ),
         ),
       ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
 class QuickAddButton extends StatelessWidget {
@@ -13,13 +14,13 @@ class QuickAddButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return FloatingActionButton.extended(
       onPressed: onPressed,
-      backgroundColor: Colors.black,
-      foregroundColor: Colors.white,
+      backgroundColor: AppColors.brandPrimary,
+      foregroundColor: AppColors.brandOnPrimary,
       elevation: 4,
       shape: const StadiumBorder(),
       icon: const Icon(
         Icons.add,
-        color: Colors.white,
+        color: AppColors.brandOnPrimary,
         size: 20,
       ),
       label: Text(

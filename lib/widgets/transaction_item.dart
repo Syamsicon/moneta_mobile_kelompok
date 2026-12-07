@@ -40,7 +40,10 @@ class TransactionItem extends StatelessWidget {
             Container(
               width: 24,
               height: 24,
-              decoration: BoxDecoration(border: Border.all(color: Colors.black)),
+              decoration: BoxDecoration(
+                color: AppColors.bgCanvas,
+                border: Border.all(color: AppColors.borderDefault),
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -58,7 +61,14 @@ class TransactionItem extends StatelessWidget {
                 ],
               ),
             ),
-            Text(_formatRupiah(transaction.amount), style: AppTextStyles.amount),
+            Text(
+              _formatRupiah(transaction.amount),
+              style: AppTextStyles.amount.copyWith(
+                color: transaction.amount < 0
+                    ? AppColors.expense
+                    : AppColors.brandPrimary,
+              ),
+            ),
           ],
         ),
       ),

@@ -50,13 +50,14 @@ class UserHeader extends StatelessWidget {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
+                color: AppColors.bgSurface,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.border, width: 1),
+                border: Border.all(color: AppColors.borderDefault, width: 1),
               ),
               child: const Icon(
                 Icons.settings,
                 size: 20,
-                color: Colors.black,
+                color: AppColors.textPrimary,
               ),
             ),
           ),

@@ -31,12 +31,13 @@ class CustomButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveBgColor = backgroundColor ??
-        (isOutlined ? Colors.white : AppColors.primary);
+        (isOutlined ? AppColors.bgSurface : AppColors.brandPrimary);
 
     final effectiveTextColor = textColor ??
-        (isOutlined ? AppColors.primary : Colors.white);
+        (isOutlined ? AppColors.brandPrimary : AppColors.brandOnPrimary);
 
-    final effectiveBorderColor = borderColor ?? AppColors.border;
+    final effectiveBorderColor = borderColor ??
+        (isOutlined ? AppColors.brandPrimary : AppColors.borderDefault);
 
     return SizedBox(
       width: width,
