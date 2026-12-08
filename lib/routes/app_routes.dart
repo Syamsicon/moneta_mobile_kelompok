@@ -7,4 +7,5 @@ abstract class AppRoutes {
   static const editTransaksi = '/edit-transaksi';
   static const registrasi = '/registrasi';
   static const login = '/login';
+  static const setelan = '/setelan';
 }

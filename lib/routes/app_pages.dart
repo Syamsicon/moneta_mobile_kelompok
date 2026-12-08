@@ -6,12 +6,14 @@ import 'package:moneta/controllers/pencatatan_binding.dart';
 import 'package:moneta/controllers/rekomendasi_binding.dart';
 import 'package:moneta/controllers/riwayat_binding.dart';
 import 'package:moneta/controllers/registrasi_binding.dart';
+import 'package:moneta/controllers/setelan_binding.dart';
 import 'package:moneta/views/login_view.dart';
 import 'package:moneta/views/registrasi_view.dart';
 import 'package:moneta/views/riwayat_view.dart';
 import 'package:moneta/views/alokasi_view.dart';
 import 'package:moneta/views/pencatatan_view.dart';
 import 'package:moneta/views/rekomendasi_view.dart';
+import 'package:moneta/views/setelan_view.dart';
 
 import '../controllers/dashboard_binding.dart';
 import '../views/dashboard_view.dart';
@@ -58,6 +60,11 @@ class AppPages {
       name: AppRoutes.login,
       page: () => const LoginView(),
       binding: LoginBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.setelan,
+      page: () => const SetelanView(),
+      binding: SetelanBinding(),
     ),
   ];
 }

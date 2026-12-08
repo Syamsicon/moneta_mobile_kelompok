@@ -41,10 +41,11 @@ class DashboardController extends GetxController {
   }
 
   void onSettingsClick() {
-    Get.snackbar('Pengaturan', 'Fitur pengaturan segera hadir');
+    Get.toNamed(AppRoutes.setelan);
   }
 
   void onQuickAddClick() {
     Get.toNamed(AppRoutes.pencatatan);
   }
+
 }

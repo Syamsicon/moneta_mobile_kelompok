@@ -1,0 +1,438 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../controllers/setelan_controller.dart';
+import '../theme/app_colors.dart';
+import '../widgets/custom_button.dart';
+
+class SetelanView extends GetView<SetelanController> {
+  const SetelanView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.bgCanvas,
+      appBar: AppBar(
+        toolbarHeight: 56,
+        backgroundColor: AppColors.bgCanvas,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.chevron_left,
+            color: AppColors.textPrimary,
+            size: 28,
+          ),
+          onPressed: Get.back,
+        ),
+        title: Text(
+          'Setelan',
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              height: 1,
+              color: AppColors.borderDefault,
+            ),
+          ),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildAccountSection(),
+              const SizedBox(height: 16),
+              _buildPreferencesSection(),
+              const SizedBox(height: 20),
+              _buildSecurityAndDataSection(),
+              const SizedBox(height: 20),
+              _buildSupportSection(),
+              const SizedBox(height: 32),
+              _buildSignOutSection(context),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAccountSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionLabel('AKUN'),
+        const SizedBox(height: 10),
+        Obx(
+          () => Text(
+            controller.userName.value,
+            style: GoogleFonts.inter(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Obx(
+          () => Text(
+            controller.userEmail.value,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _SettingsNavRow(
+          label: 'Edit profil',
+          onTap: controller.onEditProfilTap,
+          showDivider: false,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPreferencesSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionLabel('PREFERENSI'),
+        const SizedBox(height: 10),
+        Obx(
+          () => _PreferenceDropdownRow(
+            label: 'Mode',
+            selectedValue: controller.selectedMode.value,
+            options: controller.modeOptions,
+            onSelected: controller.setMode,
+          ),
+        ),
+        Obx(
+          () => _PreferenceDropdownRow(
+            label: 'Bahasa',
+            selectedValue: controller.selectedBahasa.value,
+            options: controller.bahasaOptions,
+            onSelected: controller.setBahasa,
+          ),
+        ),
+        Obx(
+          () => _PreferenceDropdownRow(
+            label: 'Mata uang',
+            selectedValue: controller.selectedMataUang.value,
+            options: controller.mataUangOptions,
+            onSelected: controller.setMataUang,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Divider(
+          height: 1,
+          thickness: 1,
+          color: AppColors.borderDefault,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSecurityAndDataSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionLabel('KEAMANAN & DATA'),
+        const SizedBox(height: 10),
+        Obx(
+          () => _SettingsNavRow(
+            label: 'Notifikasi',
+            trailingText: controller.isNotifikasiAktif.value
+                ? 'Aktif'
+                : 'Nonaktif',
+            onTap: controller.toggleNotifikasi,
+          ),
+        ),
+        _SettingsNavRow(
+          label: 'Ekspor transaksi',
+          onTap: controller.onEksporTransaksiTap,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSupportSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionLabel('BANTUAN'),
+        const SizedBox(height: 10),
+        _SettingsNavRow(
+          label: 'Pusat bantuan',
+          onTap: controller.onPusatBantuanTap,
+        ),
+        _SettingsNavRow(
+          label: 'Kebijakan privasi',
+          onTap: controller.onKebijakanPrivasiTap,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSignOutSection(BuildContext context) {
+    return Column(
+      children: [
+        CustomButton(
+          text: 'Keluar dari akun',
+          isOutlined: true,
+          height: 44,
+          borderRadius: 50,
+          backgroundColor: AppColors.expenseSubtle,
+          borderColor: AppColors.expense,
+          textColor: AppColors.expense,
+          onPressed: () => _showLogoutDialog(context),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Atur keuangan dengan caramu.',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+            color: AppColors.textMuted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showLogoutDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.bgSurface,
+          title: Text(
+            'Keluar dari akun',
+            style: GoogleFonts.inter(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          content: Text(
+            'Apakah Anda yakin ingin keluar dari akun ini?',
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: AppColors.textMuted,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.textMuted,
+              ),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                controller.logout();
+              },
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.expense,
+              ),
+              child: const Text('Keluar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String title;
+
+  const _SectionLabel(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: GoogleFonts.inter(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.48,
+        color: AppColors.textMuted,
+      ),
+    );
+  }
+}
+
+class _PreferenceDropdownRow extends StatelessWidget {
+  final String label;
+  final String selectedValue;
+  final List<String> options;
+  final ValueChanged<String> onSelected;
+
+  const _PreferenceDropdownRow({
+    required this.label,
+    required this.selectedValue,
+    required this.options,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 40,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          PopupMenuButton<String>(
+            onSelected: onSelected,
+            color: AppColors.bgSurface,
+            itemBuilder: (context) {
+              return options
+                  .map(
+                    (option) => PopupMenuItem<String>(
+                      value: option,
+                      child: Text(
+                        option,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: option == selectedValue
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: option == selectedValue
+                              ? AppColors.brandPrimary
+                              : AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList();
+            },
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 100),
+              height: 30,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.bgSubtle,
+                borderRadius: BorderRadius.circular(50),
+                border: Border.all(
+                  color: AppColors.borderAccent,
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    selectedValue,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.brandPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 16,
+                    color: AppColors.brandPrimary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsNavRow extends StatelessWidget {
+  final String label;
+  final String? trailingText;
+  final VoidCallback onTap;
+  final bool showDivider;
+
+  const _SettingsNavRow({
+    required this.label,
+    required this.onTap,
+    this.trailingText,
+    this.showDivider = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                if (trailingText != null) ...[
+                  Text(
+                    trailingText!,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                ],
+                const Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: AppColors.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (showDivider)
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColors.borderDefault,
+          ),
+      ],
+    );
+  }
+}
