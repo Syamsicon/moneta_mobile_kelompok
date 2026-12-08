@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import '../routes/app_routes.dart';
+import 'package:flutter/material.dart';
 
 class SetelanController extends GetxController {
   final userName = 'TATANG SUTARMAN'.obs;
@@ -20,7 +21,7 @@ class SetelanController extends GetxController {
   void toggleNotifikasi() => isNotifikasiAktif.toggle();
 
   void onEditProfilTap() {
-    Get.snackbar('Edit profil', 'Halaman edit profil akan ditambahkan pada tahap berikutnya');
+    Get.toNamed(AppRoutes.editProfil);
   }
 
   void onEksporTransaksiTap() {
@@ -39,3 +40,4 @@ class SetelanController extends GetxController {
     Get.offAllNamed(AppRoutes.login);
   }
 }
+

@@ -8,4 +8,5 @@ abstract class AppRoutes {
   static const registrasi = '/registrasi';
   static const login = '/login';
   static const setelan = '/setelan';
+  static const editProfil = '${setelan}/edit-profil';
 }

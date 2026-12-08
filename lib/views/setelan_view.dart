@@ -152,12 +152,10 @@ class SetelanView extends GetView<SetelanController> {
         const _SectionLabel('KEAMANAN & DATA'),
         const SizedBox(height: 10),
         Obx(
-          () => _SettingsNavRow(
+          () => _SettingsToggleRow(
             label: 'Notifikasi',
-            trailingText: controller.isNotifikasiAktif.value
-                ? 'Aktif'
-                : 'Nonaktif',
-            onTap: controller.toggleNotifikasi,
+            value: controller.isNotifikasiAktif.value,
+            onChanged: controller.toggleNotifikasi,
           ),
         ),
         _SettingsNavRow(
@@ -371,16 +369,75 @@ class _PreferenceDropdownRow extends StatelessWidget {
   }
 }
 
+class _SettingsToggleRow extends StatelessWidget {
+  final String label;
+  final bool value;
+  final VoidCallback onChanged;
+
+  const _SettingsToggleRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: onChanged,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                Switch(
+                  value: value,
+                  onChanged: (_) => onChanged(),
+                  thumbColor: WidgetStateProperty.all(AppColors.bgSurface),
+                  trackColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? AppColors.brandPrimary
+                        : AppColors.trackBar,
+                  ),
+                  trackOutlineColor: WidgetStateProperty.all(
+                    Colors.transparent,
+                  ),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Divider(
+          height: 1,
+          thickness: 1,
+          color: AppColors.borderDefault,
+        ),
+      ],
+    );
+  }
+}
+
 class _SettingsNavRow extends StatelessWidget {
   final String label;
-  final String? trailingText;
   final VoidCallback onTap;
   final bool showDivider;
 
   const _SettingsNavRow({
     required this.label,
     required this.onTap,
-    this.trailingText,
     this.showDivider = true,
   });
 
@@ -406,17 +463,6 @@ class _SettingsNavRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (trailingText != null) ...[
-                  Text(
-                    trailingText!,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                ],
                 const Icon(
                   Icons.chevron_right,
                   size: 20,
