@@ -6,7 +6,7 @@ import 'package:get/get.dart';
 import 'package:moneta/controllers/alokasi_controller.dart';
 import 'package:moneta/routes/app_routes.dart';
 import 'package:moneta/theme/app_colors.dart';
-import 'package:moneta/widgets/top_nav_bar.dart';
+import 'package:moneta/widgets/bottom_nav_bar.dart';
 
 class AlokasiView extends GetView<AlokasiController> {
   const AlokasiView({super.key});
@@ -14,19 +14,13 @@ class AlokasiView extends GetView<AlokasiController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgHeader,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: const MonetaFab(),
+      bottomNavigationBar: const MonetaBottomNav(currentIndex: 2),
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
-            // Top Navigation Bar (Fixed at top)
-            Obx(
-              () => TopNavBar(
-                selectedIndex: controller.selectedNavIndex.value,
-                onNavTap: controller.changeNavIndex,
-              ),
-            ),
-            SizedBox(height: 8),
-
             // main content
             Expanded(
               child: Container(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/transaction_model.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import 'transaction_item.dart';
 
@@ -17,20 +18,31 @@ class TransactionListSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: const BoxDecoration(
+            color: AppColors.bgCanvas,
+            border: Border.symmetric(
+              horizontal: BorderSide(color: AppColors.borderDefault),
+            )
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Transaksi Terbaru', style: AppTextStyles.sectionTitle,),
               GestureDetector(
                 onTap: onViewAll,
-                child: Text('Lihat Semua', style: AppTextStyles.linkAction,),
+                child: Text(
+                  'Lihat Semua',
+                  style: AppTextStyles.linkAction.copyWith(
+                  color: AppColors.brandPrimary,
+                  ),
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
         ...transaction.map((t) => TransactionItem(transaction: t)),
       ],
     );

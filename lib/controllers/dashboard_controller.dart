@@ -1,51 +1,58 @@
 import 'package:get/get.dart';
+
 import '../models/transaction_model.dart';
 import '../routes/app_routes.dart';
 
 class DashboardController extends GetxController {
+  // Profil
   final userName = 'Sutarman, T'.obs;
   final currentDate = 'Kamis, 13 November 2026'.obs;
-  final userInitial = 'T'.obs;
+  final userInitial = 'ST'.obs;
 
-  // alokasi
-  final kebutuhan = 5000000.0.obs;
-  final keinginan = 1200000.0.obs;
-  final tabungan = 800000.0.obs;
+  // Saldo (dummy)
+  final bulanLabel = 'Oktober'.obs;
+  final totalSaldo = 8450000.0.obs;
+  final masuk = 4000000.0.obs;
+  final keluar = 1200000.0.obs;
+  final selisihBulan = 2800000.0.obs; // chip "+Rp2,8 jt (Okt)"
 
-  // Rencana | Realita
-  final rencana = 5000000.0.obs;
-  final realita = 2000000.0.obs;
+  // Rencana vs Realita
+  final rencana = 4000000.0.obs;
+  final realita = 1200000.0.obs;
 
-  final selectedNavIndex = 1.obs; // 0 = Riwayat, 1 = Dashboard, 2 = Alokasi
+  double get realitaFraction =>
+      rencana.value <= 0 ? 0 : (realita.value / rencana.value).clamp(0.0, 1.0);
+  int get realitaPercent => (realitaFraction * 100).round();
+
+  // Navigasi (dipakai MonetaBottomNav lewat parameter currentIndex)
+  final selectedNavIndex = 0.obs;
+
   final transactions = <TransactionModel>[].obs;
 
   @override
-  void onInit(){
+  void onInit() {
     super.onInit();
-    transactions.addAll(
-      List.generate(
-        6, 
-        (i) => TransactionModel(
+    // `location` sementara dipakai untuk nama kategori (sesuai target UI).
+    final dummy = <List<dynamic>>[
+      ['Kopi Kenangan', '2026-10-30', 'Makan & Minum', -28000.0],
+      ['GoRide Kantor', '2026-10-29', 'Transportasi', -18500.0],
+      ['Superindo Groceries', '2026-10-28', 'Kebutuhan', -185000.0],
+      ['Spotify Family', '2026-10-27', 'Langganan', -86900.0],
+      ['Warteg Bahari', '2026-10-26', 'Makan & Minum', -24000.0],
+      ['Top Up E-Money', '2026-10-25', 'Transportasi', -100000.0],
+    ];
+    transactions.assignAll([
+      for (var i = 0; i < dummy.length; i++)
+        TransactionModel(
           id: '${i + 1}',
-          merchantName: 'KopKen', 
-          date: '30 Okt',
-          location: 'Lokasi',
-          amount: -28000
-        ),  
-      ),
-    );
+          merchantName: dummy[i][0] as String,
+          date: dummy[i][1] as String,
+          location: dummy[i][2] as String,
+          amount: dummy[i][3] as double,
+        ),
+    ]);
   }
 
-  void changeNavIndex(int index) {
-    selectedNavIndex.value = index;
-  }
-
-  void onSettingsClick() {
-    Get.toNamed(AppRoutes.setelan);
-  }
-
-  void onQuickAddClick() {
-    Get.toNamed(AppRoutes.pencatatan);
-  }
-
+  void onSettingsClick() => Get.toNamed(AppRoutes.setelan);
+  void onQuickAddClick() => Get.toNamed(AppRoutes.pencatatan);
 }

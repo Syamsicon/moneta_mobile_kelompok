@@ -31,9 +31,9 @@ class TransactionItem extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.divider)),
+          border: Border(bottom: BorderSide(color: AppColors.borderDefault)),
         ),
         child: Row(
           children: [
@@ -45,7 +45,7 @@ class TransactionItem extends StatelessWidget {
                 border: Border.all(color: AppColors.borderDefault),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

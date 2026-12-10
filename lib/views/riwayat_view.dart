@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../controllers/riwayat_controller.dart';
 import '../theme/app_colors.dart';
-import '../widgets/quick_add_button.dart';
-import '../widgets/top_nav_bar.dart';
+import '../widgets/bottom_nav_bar.dart';
 import '../widgets/transaction_history_section.dart';
 
 class RiwayatView extends GetView<RiwayatController> {
@@ -12,19 +11,16 @@ class RiwayatView extends GetView<RiwayatController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
+      
+      // bottom nav bar yang baru
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: const MonetaFab(),
+      bottomNavigationBar: const MonetaBottomNav(currentIndex: 1),
+      
+      backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
           children: [
-            // Top Navigation Bar (Fixed at top)
-            Obx(
-              () => TopNavBar(
-                selectedIndex: controller.selectedNavIndex.value,
-                onNavTap: controller.changeNavIndex,
-              ),
-            ),
-            const SizedBox(height: 8),
-
             // Main White Sheet (Scrollable)
             Expanded(
               child: Container(
@@ -56,10 +52,6 @@ class RiwayatView extends GetView<RiwayatController> {
           ],
         ),
       ),
-      floatingActionButton: QuickAddButton(
-        onPressed: controller.onQuickAddClick,
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 }

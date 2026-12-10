@@ -1,12 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:moneta/routes/app_routes.dart';
 import '../controllers/dashboard_controller.dart';
 import '../theme/app_colors.dart';
-import '../widgets/quick_add_button.dart';
-import '../widgets/top_nav_bar.dart';
-import '../widgets/user_header.dart';
+import '../widgets/bottom_nav_bar.dart';
 import '../widgets/transaction_list_section.dart';
-import 'package:fl_chart/fl_chart.dart';
+
+String _rp(double v, {bool sign = false}) {
+  final neg = v < 0;
+  final s = v.abs().round().toString().replaceAllMapped(
+        RegExp(r'\B(?=(\d{3})+(?!\d))'),
+        (_) => '.',
+      );
+  final prefix = neg ? '-' : (sign ? '+' : '');
+  return '${prefix}Rp$s';
+}
+
+String _ringkas(double v) {
+  final jt = (v / 1000000).toStringAsFixed(1).replaceAll('.', ',');
+  return jt.endsWith(',0') ? '${jt.substring(0, jt.length - 2)} jt' : '$jt jt';
+}
 
 class DashboardView extends GetView<DashboardController> {
   const DashboardView({super.key});
@@ -14,443 +27,260 @@ class DashboardView extends GetView<DashboardController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
+      backgroundColor: Colors.white,
       body: SafeArea(
-        child: Column(
-          children: [
-            // Top Navigation Bar
-            Obx(
-              () => TopNavBar(
-                selectedIndex: controller.selectedNavIndex.value,
-                onNavTap: controller.changeNavIndex,
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // background scrollable
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: AppColors.sheetWhite,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(12),
-                    topRight: Radius.circular(12),
-                  ),
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 100),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 8),
-                      // Header User
-                      Obx(
-                        () => UserHeader(
-                          userName: controller.userName.value,
-                          date: controller.currentDate.value,
-                          initial: controller.userInitial.value,
-                          onSettingsTap: controller.onSettingsClick,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-
-                      Obx(
-                        () => _AlokasiCard(
-                          kebutuhan: controller.kebutuhan.value,
-                          keinginan: controller.keinginan.value,
-                          tabungan: controller.tabungan.value,
-                        ),
-                      ),
-                      Obx(
-                        () => _RencanaRealitaCard(
-                          rencana: controller.rencana.value,
-                          realita: controller.realita.value,
-                        ),
-                      ),
-                      const _PersebaranCard(),
-
-                      SizedBox(height: 10,),
-                      Obx(
-                        () => TransactionListSection(
-                          transaction: controller.transactions.toList(),
-                          onViewAll: () {},
-                          )
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: QuickAddButton(
-        onPressed: controller.onQuickAddClick,
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-    );
-  }
-}
-
-// ======= Chart =======
-
-class _ChartItem {
-  const _ChartItem(this.label, this.nominal, this.color);
-  final String label;
-  final double nominal;
-  final Color color;
-}
-
-// dipake di card alokasi sama card persebaran
-
-class _CardFrame extends StatelessWidget {
-  const _CardFrame({
-    required this.title,
-    required this.child,
-  });
-
-  final String title;
-  final Widget child;
-  
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        border: Border.all(color: Colors.black),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 100),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600)),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.black),
-                  borderRadius: BorderRadius.circular(50),
-                ),
-                child: const Text('Oktober', style: TextStyle(fontSize: 11)),
-              ),
+              _Header(c: controller),
+              _SaldoCard(c: controller),
+              _RencanaRealitaCard(c: controller),
+              const SizedBox(height: 15),
+              Obx(() => TransactionListSection(
+                    transaction: controller.transactions.toList(),
+                    onViewAll: () => Get.offNamed(AppRoutes.riwayat),
+                  )),
             ],
           ),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-// pie chart dan donut chart
-
-class _PieBox extends StatelessWidget {
-  const _PieBox({
-    required this.items, 
-    required this.size, 
-    this.holeRadius = 0, // 0 = pieChart, >0 = donut 
-    this.center,
-  });
-  final List<_ChartItem> items;
-  final double size;
-  final double holeRadius;
-  final Widget? center;
-
-  @override
-  Widget build(BuildContext context) {
-    final thickness = holeRadius > 0 ? size / 2 - holeRadius : size / 2;
-    final total = items.fold<double>(0, (s, e) => s + e.nominal);
-
-    final sections = total > 0
-      ? [
-        for (final e in items)
-          if (e.nominal > 0)
-            PieChartSectionData(
-              value: e.nominal,
-              color: e.color,
-              radius: thickness,
-              showTitle: false,
-            ),
-      ] : [
-        PieChartSectionData(
-          value: 1,
-          color: const Color(0xFFE0E0E0),
-          radius: thickness,
-          showTitle: false,
         ),
-      ];
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          PieChart(
-            PieChartData(
-              startDegreeOffset: 90,
-              sectionsSpace: 2,
-              centerSpaceRadius: holeRadius,
-              borderData: FlBorderData(show: false),
-              pieTouchData: PieTouchData(enabled: false),
-              sections: sections,
-            ),
-          ),
-          if (center != null) center!,
-        ],
       ),
+
+      // bottom nav bar yang baru
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: const MonetaFab(),
+      bottomNavigationBar: const MonetaBottomNav(currentIndex: 0),
     );
   }
 }
 
-// legend untuk masing masing chart
-
-class _LegendList extends StatelessWidget {
-  const _LegendList(this.items);
-  final List<_ChartItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final total = items.fold<double>(0, (s, e) => s + e.nominal);
-    return Column(
-      children: [
-        for (final e in items)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: e.color,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.black26, width: 0.5),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(e.label, style: const TextStyle(fontSize: 11)),
-                ),
-                SizedBox(
-                  width: 34,
-                  child: Text(
-                    total > 0 ?'${(e.nominal / total * 100).round()}%' : '0%',
-                    style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                SizedBox(
-                  width: 70,
-                  child: Text(
-                    _rupiah(e.nominal),
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                        fontSize: 10, color: Color(0xFFA09DAE)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-// ==== card alokasi ====
-
-class _AlokasiCard extends StatelessWidget {
-  const _AlokasiCard({
-    required this.kebutuhan,
-    required this.keinginan,
-    required this.tabungan,
-  });
-  final double kebutuhan;
-  final double keinginan;
-  final double tabungan;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      _ChartItem('Kebutuhan', kebutuhan, const Color(0xFF22212C)),
-      _ChartItem('Keinginan', keinginan, const Color(0xFF777582)),
-      _ChartItem('Tabungan', tabungan, const Color(0xFFF0EDF9)),
-    ];
-    final total = kebutuhan + keinginan + tabungan;
-
-    return _CardFrame(
-      title: 'Alokasi',
-      child: Row(
-        children: [
-          _PieBox(
-            items: items,
-            size: 110,
-            holeRadius: 32,
-            center: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_ringkas(total),
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                Text('Anggaran', style: TextStyle(fontSize: 10)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(child: _LegendList(items)),
-        ],
-      ),
-    );
-  }
-}
-
-// ==== card persebaran  =====
-const _contohPersebaran = [
-  _ChartItem('Transportasi', 640000, Color(0xFF8C8C8C)),
-  _ChartItem('Makan', 1600000, Colors.black),
-  _ChartItem('Langganan', 880000, Color(0xFFD3D3D3)),
-  _ChartItem('Lain-lain...', 880000, Color(0xFF555555)),
-];
-
-class _PersebaranCard extends StatelessWidget {
-  const _PersebaranCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _CardFrame(
-      title: 'Persebaran',
-      child: Column(
-        children: [
-          Center(child: _PieBox(items: _contohPersebaran, size: 140)),
-          SizedBox(height: 12),
-          _LegendList(_contohPersebaran),
-        ],
-      ),
-    );
-  }
-}
-
-// ===== bar chart =====
-class _BarLegendRow extends StatelessWidget {
-  const _BarLegendRow(
-    this.label, this.color, this.persen, this.nominal
-  );
-
-  final String label;
-  final Color color;
-  final int persen;
-  final String nominal;
+class _Header extends StatelessWidget {
+  final DashboardController c;
+  const _Header({required this.c});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.black26, width: 0.5),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(label,
-                style: const TextStyle(
-                    fontSize: 11, color: Color(0xFFA09DAE))),
-          ),
-          SizedBox(
-            width: 34,
-            child: Text('$persen%',
-                textAlign: TextAlign.right,
-                style: const TextStyle(
-                    fontSize: 11, fontWeight: FontWeight.w700)),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 76,
-            child: Text(nominal,
-                maxLines: 1,
-                textAlign: TextAlign.right,
-                style: const TextStyle(
-                    fontSize: 10, color: Color(0xFFA09DAE))),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+      child: Obx(() => Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c.userName.value,
+                        style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary)),
+                    const SizedBox(height: 2),
+                    Text(c.currentDate.value,
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.textMuted)),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: c.onSettingsClick,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD1FAE5),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: Text(c.userInitial.value,
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.brandPrimary)),
+                ),
+              ),
+            ],
+          )),
     );
   }
 }
 
-// konversi total alokasi ke ("Rp" + n + "Juta")
-String _ringkas(double n) {
-  if (n >= 1000000) {
-    final juta = n / 1000000;
-    final teks = juta == juta.roundToDouble()
-        ? juta.round().toString()
-        : juta.toStringAsFixed(1).replaceAll('.', ',');
-    return 'Rp$teks jt';
-  }
-  if (n >= 1000) return 'Rp${(n / 1000).round()} rb';
-  return 'Rp${n.round()}';
-}
-
-String _rupiah(double nilai) {
-  final digits = nilai.round().toString();
-  final dots = digits.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => '.',
-  );
-  return 'Rp$dots';
-}
-
-class _RencanaRealitaCard extends StatelessWidget {
-  const _RencanaRealitaCard({
-    this.rencana = 2000000, 
-    this.realita = 1500000,
-    });
-  final double rencana;
-  final double realita;
-
-  static const _gradasi = Color(0xFF8C8C8C);
+class _SaldoCard extends StatelessWidget {
+  final DashboardController c;
+  const _SaldoCard({required this.c});
 
   @override
   Widget build(BuildContext context) {
-    final rasio = rencana > 0 ? realita / rencana : 0.0;
-
-    return _CardFrame(
-      title: 'Rencana | Realita',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 16,
-            child: Container(
-              height: 16,
-              width: double.infinity,
-              color: _gradasi,
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: rasio.clamp(0.0, 1.0),
-                heightFactor: 1,
-                child: const ColoredBox(color: Colors.black),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _BarLegendRow('Rencana', _gradasi, 100, _rupiah(rencana)),
-          _BarLegendRow('Realita', Colors.black, (rasio * 100).round(), _rupiah(realita)),
-        ],
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF065F46), Color(0xFF047857)],
+        ),
       ),
+      child: Obx(() => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Total Saldo',
+                      style: TextStyle(fontSize: 12, color: Colors.white)),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white54),
+                    ),
+                    child: Text(
+                      '${c.selisihBulan.value >= 0 ? '+' : '-'}Rp'
+                      '${_ringkas(c.selisihBulan.value.abs())} '
+                      '(${c.bulanLabel.value.substring(0, 3)})',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(_rp(c.totalSaldo.value),
+                  style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white)),
+              const SizedBox(height: 14),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.22),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _flow('Masuk', _rp(c.masuk.value, sign: true),
+                        const Color(0xFF6EE7B7)),
+                    _flow('Keluar', _rp(-c.keluar.value),
+                        const Color(0xFFFDA4AF)),
+                  ],
+                ),
+              ),
+            ],
+          )),
     );
   }
+
+  Widget _flow(String label, String value, Color color) => Row(
+        children: [
+          Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text(label,
+              style: const TextStyle(fontSize: 11, color: Colors.white)),
+          const SizedBox(width: 6),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+        ],
+      );
+}
+
+class _RencanaRealitaCard extends StatelessWidget {
+  final DashboardController c;
+  const _RencanaRealitaCard({required this.c});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.borderDefault),
+      ),
+      child: Obx(() => Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Rencana | Realita',
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary)),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: Text(c.bulanLabel.value,
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.brandPrimary)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  height: 10,
+                  color: const Color(0xFFCBD5E1),
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: c.realitaFraction,
+                    child: Container(color: AppColors.brandPrimary),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _row('Rencana', const Color(0xFFCBD5E1), '100%',
+                  _rp(c.rencana.value)),
+              const SizedBox(height: 4),
+              _row('Realita', AppColors.brandPrimary, '${c.realitaPercent}%',
+                  _rp(c.realita.value)),
+            ],
+          )),
+    );
+  }
+
+  Widget _row(String label, Color dot, String pct, String amount) => Row(
+        children: [
+          Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textMuted))),
+          Text(pct,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary)),
+          const SizedBox(width: 16),
+          SizedBox(
+            width: 84,
+            child: Text(amount,
+                textAlign: TextAlign.right,
+                style: const TextStyle(
+                    fontSize: 12, color: AppColors.textMuted)),
+          ),
+        ],
+      );
 }
