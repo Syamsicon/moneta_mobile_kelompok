@@ -1,22 +1,56 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../controllers/riwayat_controller.dart';
+import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
 import '../widgets/bottom_nav_bar.dart';
-import '../widgets/transaction_history_section.dart';
+import '../widgets/date_range_picker.dart';
+import '../widgets/transaction_item.dart';
 
 class RiwayatView extends GetView<RiwayatController> {
   const RiwayatView({super.key});
 
+  String _formatRupiah(double amount) {
+    final digits = amount.abs().toStringAsFixed(0);
+    final withDots = digits.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (m) => '.',
+    );
+    return 'Rp$withDots';
+  }
+
+  String _formatCompactRupiah(double amount) {
+    final abs = amount.abs();
+    if (abs >= 1000000) {
+      final jt = abs / 1000000;
+      final str = jt % 1 == 0
+          ? jt.toStringAsFixed(0)
+          : jt.toStringAsFixed(1).replaceAll('.', ',');
+      return 'Rp$str jt';
+    }
+    if (abs >= 100000) {
+      return 'Rp${(abs / 1000).round()} rb';
+    }
+    if (abs >= 1000) {
+      final rb = abs / 1000;
+      final str = rb % 1 == 0
+          ? rb.toStringAsFixed(0)
+          : rb.toStringAsFixed(1).replaceAll('.', ',');
+      return 'Rp$str rb';
+    }
+    return 'Rp${abs.toStringAsFixed(0)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      
       // bottom nav bar yang baru
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: const MonetaFab(),
       bottomNavigationBar: const MonetaBottomNav(currentIndex: 1),
-      
       backgroundColor: AppColors.bgCanvas,
       body: SafeArea(
         child: Column(
@@ -37,13 +71,59 @@ class RiwayatView extends GetView<RiwayatController> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 10),
-                      Obx(
-                        () => TransactionHistorySection(
-                          transaction: controller.transactions.toList(),
-                          onViewAll: () {},
-                          )
+                      const SizedBox(height: 12),
+                      Center(
+                        child: Text(
+                          'Riwayat',
+                          style: AppTextStyles.title,
+                        ),
                       ),
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: DateRangePickerScreen(
+                          onDateRangeSelected: controller.setDateRange,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Obx(() => _buildExpenseChartCard()),
+                      ),
+                      const SizedBox(height: 12),
+                      Obx(() {
+                        final items = controller.filteredTransactions;
+                        if (items.isEmpty) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 32,
+                            ),
+                            child: Center(
+                              child: Text(
+                                'Tidak ada transaksi pada rentang tanggal ini.',
+                                style: AppTextStyles.merchantDetail,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          );
+                        }
+
+                        return Column(
+                          children: items
+                              .map(
+                                (t) => TransactionItem(
+                                  transaction: t,
+                                  // Pencet baris -> masuk halaman Edit
+                                  onTap: () => Get.toNamed(
+                                    AppRoutes.editTransaksi,
+                                    arguments: t,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        );
+                      }),
                     ],
                   ),
                 ),
@@ -51,6 +131,196 @@ class RiwayatView extends GetView<RiwayatController> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildExpenseChartCard() {
+    final distribution = controller.expenseDistribution;
+    final total = controller.totalExpense;
+    final badgeLabel = controller.rangeBadgeLabel;
+
+    final sections = distribution.isEmpty
+        ? [
+            PieChartSectionData(
+              value: 1,
+              color: AppColors.borderDefault,
+              radius: 13,
+              showTitle: false,
+            ),
+          ]
+        : distribution
+              .map(
+                (item) => PieChartSectionData(
+                  value: item.amount,
+                  color: item.color,
+                  radius: 13,
+                  showTitle: false,
+                ),
+              )
+              .toList();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderDefault),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A0F172A),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Persebaran Pengeluaran',
+                style: AppTextStyles.sectionTitle,
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.bgSubtle,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.borderAccent),
+                ),
+                child: Text(
+                  badgeLabel,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.brandPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 112,
+                height: 112,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PieChart(
+                      PieChartData(
+                        centerSpaceRadius: 38,
+                        sectionsSpace: distribution.length > 1 ? 3 : 0,
+                        startDegreeOffset: -90,
+                        pieTouchData: PieTouchData(enabled: false),
+                        sections: sections,
+                      ),
+                    ),
+                    SizedBox(
+                      width: 64,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _formatCompactRupiah(total),
+                              maxLines: 1,
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          Text(
+                            'Keluar',
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: distribution.isEmpty
+                    ? Text(
+                        'Belum ada pengeluaran pada rentang tanggal ini.',
+                        style: AppTextStyles.merchantDetail,
+                      )
+                    : Column(
+                        children: distribution
+                            .map((item) => _buildLegendRow(item))
+                            .toList(),
+                      ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLegendRow(ExpenseCategorySummary item) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: item.color,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              item.category,
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textMuted,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '${item.percentage.round()}%',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            _formatRupiah(item.amount),
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ],
       ),
     );
   }
