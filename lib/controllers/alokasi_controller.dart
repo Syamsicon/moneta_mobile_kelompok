@@ -38,11 +38,11 @@ class AlokasiController extends GetxController {
   void changeNavIndex(int index) => selectedNavIndex.value = index;
 
   void updateAlokasi(String id, double nominal) {
-    if (nominal > monthlyIncome.value) {
-      final name = kategoriList.firstWhereOrNull((c) => c.id == id)?.name ?? '';
-      Get.snackbar('Peringatan', 'Alokasi untuk $name melebihi total pendapatan!');
-      return;
-    }
+    // if (nominal > monthlyIncome.value) {
+    //   final name = kategoriList.firstWhereOrNull((c) => c.id == id)?.name ?? '';
+    //   Get.snackbar('Peringatan', 'Alokasi untuk $name melebihi total pendapatan!');
+    //   return;
+    // }
     _service.updateAmount(id, nominal);
   }
 

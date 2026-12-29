@@ -3,6 +3,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:moneta/controllers/alokasi_controller.dart';
 import 'package:moneta/routes/app_routes.dart';
 import 'package:moneta/theme/app_colors.dart';
@@ -42,9 +43,9 @@ class AlokasiView extends GetView<AlokasiController> {
                         height: 200,
                         child: Obx(() {
                           final selected = controller.selectedKategori;
-                          final income = controller.monthlyIncome.value;
+                          final totalAllocated = controller.totalAlokasi;
 
-                          if (income <= 0) {
+                          if (totalAllocated <= 0) {
                             return Center(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -67,17 +68,12 @@ class AlokasiView extends GetView<AlokasiController> {
                             );
                           }
 
-                          double totalAllocated = selected.fold(
-                            0,
-                            (sum, item) => sum + item.amount,
-                          );
-                          double remaining = income - totalAllocated;
 
                           List<PieChartSectionData> sections = [];
 
                           for (int i = 0; i < selected.length; i++) {
                             final item = selected[i];
-                            double percentage = (item.amount / income) * 100;
+                            double percentage = (item.amount / totalAllocated) * 100;
 
                             sections.add(
                               PieChartSectionData(
@@ -91,25 +87,6 @@ class AlokasiView extends GetView<AlokasiController> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.brandOnPrimary,
-                                ),
-                              ),
-                            );
-                          }
-
-                          if (remaining > 0) {
-                            double remainingPercentage =
-                                (remaining / income) * 100;
-                            sections.add(
-                              PieChartSectionData(
-                                color: AppColors.trackBar,
-                                value: remaining,
-                                title:
-                                    '${remainingPercentage.toStringAsFixed(0)}%',
-                                radius: 40,
-                                titleStyle: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textMuted,
                                 ),
                               ),
                             );
@@ -189,6 +166,7 @@ class AlokasiView extends GetView<AlokasiController> {
 
                       Row(
                         spacing: 8.0,
+                        mainAxisAlignment: .spaceBetween,
                         children: [
                           IconButton.filled(
                             onPressed: () => _showCategoryOverlay(context),
@@ -199,53 +177,44 @@ class AlokasiView extends GetView<AlokasiController> {
                             tooltip: "Tambah kategori",
                             icon: const Icon(Icons.add),
                           ),
-                          Expanded(
-                            child: TextField(
-                              controller: controller.incomeController,
-                              keyboardType: TextInputType.number,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                              ),
-                              decoration: const InputDecoration(
-                                filled: true,
-                                fillColor: AppColors.bgInput,
-                                labelText: "Pendapatan (Rp)",
-                                labelStyle: TextStyle(
-                                  color: AppColors.textMuted,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.borderInput,
+                            Obx (() {
+                              final totalAllocated = controller.totalAlokasi;
+
+                              return Container(
+                                child: Text('Rp ${NumberFormat.currency(locale: 'id_ID', symbol: '').format(totalAllocated)}',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textPrimary,
                                   ),
                                 ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.borderInput,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: AppColors.brandPrimary,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                          IconButton(
+                              );
+                            } ,),
+                          FilledButton(
                             onPressed: () {
                               Get.toNamed(AppRoutes.rekomendasi);
                             },
                             style: IconButton.styleFrom(
                               backgroundColor: AppColors.bgSubtle,
                               foregroundColor: AppColors.brandPrimary,
+                              minimumSize: const Size(0, 48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                               side: const BorderSide(
                                 color: AppColors.borderAccent,
                               ),
                             ),
-                            icon: const Icon(Icons.lightbulb_outline),
-                            tooltip: "Rekomendasi",
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text("Rekomendasi"),
+                                Icon(
+                                  Icons.arrow_forward,
+                                  color: AppColors.brandPrimary,
+                                  size: 20,
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
