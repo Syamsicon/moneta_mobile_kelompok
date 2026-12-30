@@ -1,6 +1,5 @@
 import 'package:get/get.dart';
 import '../routes/app_routes.dart';
-import 'package:flutter/material.dart';
 
 class SetelanController extends GetxController {
   final userName = 'TATANG SUTARMAN'.obs;

@@ -21,9 +21,7 @@ class EditTransaksiController extends PencatatanController {
     deskripsiController.text = transaksiLama.description ?? '';
     selectedDate.value = transaksiLama.parsedDate;
     buktiPath.value = transaksiLama.iconUrl;
-    if (transaksiLama.kategoriId != null) {
-      selectedKategori.value = KategoriCatalog.byId(transaksiLama.kategoriId);
-    }
+    selectedKategori.value = KategoriCatalog.byId(transaksiLama.kategoriId);
 
     isAdvancedOpen.value = true;
   }

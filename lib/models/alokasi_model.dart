@@ -25,16 +25,31 @@ class AlokasiModel {
         amount: amount ?? this.amount,
       );
 
-  // Icon atau warna tidak termasuk
-  factory AlokasiModel.fromJson(Map<String, dynamic> json) => AlokasiModel(
-        kategori: KategoriCatalog.byId(json['kategoriId'] ?? ''),
-        isSelected: json['isSelected'] ?? false,
-        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
-      );
 
-  Map<String, dynamic> toJson() => {
-        'kategoriId': kategori.id,
-        'isSelected': isSelected,
-        'amount': amount,
+  factory AlokasiModel.fromJson(Map<String, dynamic> json) {
+    final categoryId =
+        (json['category_id'] ?? json['kategoriId'] ?? '').toString();
+    final rawAmount = json['base_amount'] ?? json['amount'];
+    final parsedAmount = rawAmount is num
+        ? rawAmount.toDouble()
+        : double.tryParse(rawAmount?.toString() ?? '') ?? 0.0;
+    final hasExplicitSelection =
+        json.containsKey('isSelected') || json.containsKey('is_selected');
+    final parsedSelected = hasExplicitSelection
+        ? (json['isSelected'] ?? json['is_selected']) == true
+        : true;
+
+    return AlokasiModel(
+      kategori: KategoriCatalog.byId(categoryId),
+      isSelected: parsedSelected,
+      amount: parsedAmount,
+    );
+  }
+
+  // Icon atau warna tidak termasuk; mengikuti kolom ERD `allocation_items`.
+  Map<String, dynamic> toJson({bool includeSelection = false}) => {
+        'category_id': kategori.id,
+        'base_amount': amount,
+        if (includeSelection) 'isSelected': isSelected,
       };
 }

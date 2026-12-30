@@ -80,9 +80,7 @@ class RiwayatController extends GetxController {
 
     final grouped = <String, double>{};
     for (final t in expenses) {
-      final rawCategory = (t.kategoriId != null && t.kategoriId!.isNotEmpty)
-          ? t.kategoriId!
-          : t.location;
+      final rawCategory = t.kategoriId;
       grouped[rawCategory] = (grouped[rawCategory] ?? 0) + t.amount.abs();
     }
 

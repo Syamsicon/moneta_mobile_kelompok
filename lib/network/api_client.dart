@@ -1,0 +1,156 @@
+import 'package:get/get.dart';
+import 'package:moneta/routes/app_routes.dart';
+import 'api_exception.dart';
+
+class ApiClient extends GetxService {
+  GetConnect? _http;
+  bool _isHandlingUnauthorized = false;
+
+  // Replace with your token getter (e.g., FlutterSecureStorage / AuthService)
+  Future<String?> Function()? tokenProvider;
+
+  Future<void> Function()? tokenClearer;
+
+  bool get isInitialized => _http != null;
+
+  Future<ApiClient> init({
+    required String baseUrl,
+    Future<String?> Function()? tokenProvider,
+    Future<void> Function()? tokenClearer,
+  }) async {
+    this.tokenProvider = tokenProvider;
+    this.tokenClearer = tokenClearer;
+
+    final client = GetConnect(timeout: const Duration(seconds: 15))
+      ..baseUrl = baseUrl
+      ..defaultContentType = 'application/json';
+
+    client.httpClient.addRequestModifier<dynamic>((request) async {
+      final token = await this.tokenProvider?.call();
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      request.headers['Accept'] = 'application/json';
+      return request;
+    });
+
+    client.httpClient.addResponseModifier((request, response) async {
+      if (response.statusCode == 401) {
+        await _handleUnauthorized();
+      }
+      return response;
+    });
+
+    _http = client;
+    return this;
+  }
+
+  Future<dynamic> getData(
+    String path, {
+    Map<String, dynamic>? query,
+    bool requireAuth = false,
+  }) async {
+    await _ensureAuthorizedIfNeeded(requireAuth);
+    final res = await _requireHttp().get(
+      path,
+      query: query?.map((k, v) => MapEntry(k, '$v')),
+    );
+    return _handleResponse(res);
+  }
+
+  Future<dynamic> postData(
+    String path, {
+    dynamic body,
+    bool requireAuth = false,
+  }) async {
+    await _ensureAuthorizedIfNeeded(requireAuth);
+    final res = await _requireHttp().post(path, body);
+    return _handleResponse(res);
+  }
+
+  Future<dynamic> putData(
+    String path, {
+    dynamic body,
+    bool requireAuth = false,
+  }) async {
+    await _ensureAuthorizedIfNeeded(requireAuth);
+    final res = await _requireHttp().put(path, body);
+    return _handleResponse(res);
+  }
+
+  Future<dynamic> patchData(
+    String path, {
+    dynamic body,
+    bool requireAuth = false,
+  }) async {
+    await _ensureAuthorizedIfNeeded(requireAuth);
+    final res = await _requireHttp().patch(path, body);
+    return _handleResponse(res);
+  }
+
+  Future<dynamic> deleteData(
+    String path, {
+    Map<String, dynamic>? query,
+    bool requireAuth = false,
+  }) async {
+    await _ensureAuthorizedIfNeeded(requireAuth);
+    final res = await _requireHttp().delete(
+      path,
+      query: query?.map((k, v) => MapEntry(k, '$v')),
+    );
+    return _handleResponse(res);
+  }
+
+  Future<void> _ensureAuthorizedIfNeeded(bool requireAuth) async {
+    if (!requireAuth) return;
+    final token = await tokenProvider?.call();
+    if (token == null || token.isEmpty) {
+      await _handleUnauthorized();
+      throw const ApiException(
+        'Unauthorized: token tidak tersedia',
+        statusCode: 401,
+      );
+    }
+  }
+
+  Future<void> _handleUnauthorized() async {
+    if (_isHandlingUnauthorized) return;
+    _isHandlingUnauthorized = true;
+    try {
+      await tokenClearer?.call();
+      if (!Get.testMode) {
+        try {
+          if (Get.key.currentState != null &&
+              Get.currentRoute != AppRoutes.login) {
+            Get.offAllNamed(AppRoutes.login);
+          }
+        } catch (_) {
+          // Ignore navigation errors when no WidgetsBinding/navigator is mounted.
+        }
+      }
+    } finally {
+      _isHandlingUnauthorized = false;
+    }
+  }
+
+  GetConnect _requireHttp() {
+    final client = _http;
+    if (client == null) {
+      throw const ApiException('ApiClient belum diinisialisasi');
+    }
+    return client;
+  }
+
+  dynamic _handleResponse(Response res) {
+    if (res.statusCode == 401) {
+      final msg = res.statusText ?? 'Unauthorized';
+      throw ApiException(msg, statusCode: 401);
+    }
+    if (res.status.hasError) {
+      final code = res.statusCode;
+      final msg = res.statusText ?? 'Request failed';
+      throw ApiException(msg, statusCode: code);
+    }
+    return res.body;
+  }
+}
