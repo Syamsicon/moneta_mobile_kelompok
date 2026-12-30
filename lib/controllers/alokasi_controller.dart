@@ -2,8 +2,20 @@ import 'package:get/get.dart';
 import 'package:moneta/models/alokasi_model.dart';
 import 'package:moneta/models/planning_model.dart';
 import 'package:moneta/models/rekomendasi_model.dart';
+import 'package:moneta/network/api_exception.dart';
+import 'package:moneta/services/planning_service.dart';
 
 class AlokasiController extends GetxController {
+  final PlanningService? _injectedService;
+
+  AlokasiController({PlanningService? service}) : _injectedService = service;
+
+  PlanningService get _service =>
+      _injectedService ??
+      (Get.isRegistered<PlanningService>()
+          ? Get.find<PlanningService>()
+          : PlanningService());
+
   final applyVersion = 0.obs;
 
   final planningList = <PlanningModel>[].obs;
@@ -11,6 +23,7 @@ class AlokasiController extends GetxController {
 
   final isLoading = false.obs;
   final isSaving = false.obs;
+  final isUsingDummyData = false.obs;
   final errorMessage = RxnString();
 
   final monthlyIncome = 0.0.obs;
@@ -31,14 +44,25 @@ class AlokasiController extends GetxController {
     loadPlannings();
   }
 
-  /// Loads allocation plannings. Currently populated with dummy JSON payloads
-  /// for UI testing; replace with future API service fetch call.
-  Future<void> loadPlannings() async {
+  /// Loads allocation plannings via [PlanningService].
+  /// Accepts optional [testPayload] for direct test input; falls back to dummy
+  /// data automatically while the backend is not prepared.
+  Future<void> loadPlannings({List<dynamic>? testPayload}) async {
     isLoading.value = true;
     errorMessage.value = null;
     try {
-      // TODO: Replace dummy payloads with API service response.
-      loadFromPayload(_dummyPlanningPayloads);
+      final result = await _service.fetchPlannings(testPayload: testPayload);
+      _applyPlannings(result.plannings);
+      isUsingDummyData.value = result.isFallbackDummy;
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) {
+        planningList.clear();
+        selectedPlanningId.value = null;
+        isUsingDummyData.value = false;
+        errorMessage.value = 'Sesi berakhir, silakan login ulang';
+      } else {
+        errorMessage.value = e.message;
+      }
     } catch (_) {
       errorMessage.value = 'Gagal memuat perencanaan alokasi';
     } finally {
@@ -46,30 +70,131 @@ class AlokasiController extends GetxController {
     }
   }
 
-  /// Parses an incoming API JSON list payload into reactive planning state.
+  /// Parses an incoming raw JSON list payload directly into reactive state
+  /// (useful for manual or automated payload testing).
   void loadFromPayload(List<dynamic> payload) {
-    final parsed = PlanningModel.listFromJson(payload)
-        .map((p) => p.withFullCatalog())
-        .toList();
-    planningList.assignAll(parsed);
-
-    final currentId = selectedPlanningId.value;
-    if (currentId == null || !planningList.any((p) => p.id == currentId)) {
-      selectedPlanningId.value =
-          planningList.isNotEmpty ? planningList.first.id : null;
-    }
-    applyVersion.value++;
+    _applyPlannings(_service.parsePlanningList(payload));
+    isUsingDummyData.value = false;
   }
 
-  /// Serializes all plannings into JSON payloads for future API sync.
+  /// Persists the active planning via [PlanningService].
+  Future<bool> saveActivePlanning({Map<String, dynamic>? testPayload}) async {
+    final current = activePlanning;
+    if (current == null) return false;
+
+    isSaving.value = true;
+    errorMessage.value = null;
+    try {
+      final updated = await _service.updatePlanning(
+        current,
+        testPayload: testPayload,
+      );
+      final idx = planningList.indexWhere((p) => p.id == current.id);
+      if (idx != -1) {
+        planningList[idx] = updated;
+        selectedPlanningId.value = updated.id;
+        planningList.refresh();
+        applyVersion.value++;
+      }
+      return true;
+    } on ApiException catch (e) {
+      errorMessage.value = e.isUnauthorized
+          ? 'Sesi berakhir, silakan login ulang'
+          : e.message;
+      return false;
+    } catch (_) {
+      errorMessage.value = 'Gagal menyimpan perencanaan alokasi';
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  /// Creates a new planning via [PlanningService] and selects it.
+  Future<PlanningModel?> createPlanning(
+    String title, {
+    List<AlokasiModel>? allocations,
+    Map<String, dynamic>? testPayload,
+  }) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return null;
+
+    isSaving.value = true;
+    errorMessage.value = null;
+    try {
+      final draft = allocations != null
+          ? PlanningModel(
+              id: 'plan_${DateTime.now().millisecondsSinceEpoch}',
+              title: trimmed,
+              allocations: allocations,
+            ).withFullCatalog()
+          : PlanningModel.empty(
+              id: 'plan_${DateTime.now().millisecondsSinceEpoch}',
+              title: trimmed,
+            );
+
+      final created = await _service.createPlanning(
+        draft,
+        testPayload: testPayload,
+      );
+      final existingIdx = planningList.indexWhere((p) => p.id == created.id);
+      if (existingIdx != -1) {
+        planningList[existingIdx] = created;
+        planningList.refresh();
+      } else {
+        planningList.add(created);
+      }
+      selectedPlanningId.value = created.id;
+      applyVersion.value++;
+      return created;
+    } on ApiException catch (e) {
+      errorMessage.value = e.isUnauthorized
+          ? 'Sesi berakhir, silakan login ulang'
+          : e.message;
+      return null;
+    } catch (_) {
+      errorMessage.value = 'Gagal membuat perencanaan alokasi';
+      return null;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  /// Deletes a planning via [PlanningService] and updates the active selection.
+  Future<bool> deletePlanning(String planningId) async {
+    isSaving.value = true;
+    errorMessage.value = null;
+    try {
+      await _service.deletePlanning(planningId);
+      planningList.removeWhere((p) => p.id == planningId);
+      if (selectedPlanningId.value == planningId) {
+        selectedPlanningId.value =
+            planningList.isNotEmpty ? planningList.first.id : null;
+      }
+      applyVersion.value++;
+      return true;
+    } on ApiException catch (e) {
+      errorMessage.value = e.isUnauthorized
+          ? 'Sesi berakhir, silakan login ulang'
+          : e.message;
+      return false;
+    } catch (_) {
+      errorMessage.value = 'Gagal menghapus perencanaan alokasi';
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  /// Serializes all plannings into ERD JSON payloads for API sync/testing.
   List<Map<String, dynamic>> exportPlanningsPayload({
-    bool selectedOnly = false,
+    bool selectedOnly = true,
   }) =>
       PlanningModel.listToJson(planningList, selectedOnly: selectedOnly);
 
-  /// Serializes the active planning into a JSON payload for future API sync.
+  /// Serializes the active planning into an ERD JSON payload for API sync/testing.
   Map<String, dynamic>? exportActivePlanningPayload({
-    bool selectedOnly = false,
+    bool selectedOnly = true,
   }) =>
       activePlanning?.toJson(selectedOnly: selectedOnly);
 
@@ -115,39 +240,17 @@ class AlokasiController extends GetxController {
     applyVersion.value++;
   }
 
+  void _applyPlannings(List<PlanningModel> plannings) {
+    planningList.assignAll(plannings);
+    final currentId = selectedPlanningId.value;
+    if (currentId == null || !planningList.any((p) => p.id == currentId)) {
+      selectedPlanningId.value =
+          planningList.isNotEmpty ? planningList.first.id : null;
+    }
+    applyVersion.value++;
+  }
+
   AlokasiModel? _find(String id) =>
       activePlanning?.allocations.firstWhereOrNull((a) => a.id == id);
-
-  static const List<Map<String, dynamic>> _dummyPlanningPayloads = [
-    {
-      'id': 'plan_bulanan',
-      'title': 'Bulanan Utama',
-      'allocations': [
-        {'kategoriId': 'makan_minum', 'isSelected': true, 'amount': 1500000},
-        {'kategoriId': 'tempat_tinggal', 'isSelected': true, 'amount': 1200000},
-        {'kategoriId': 'transportasi', 'isSelected': true, 'amount': 500000},
-        {'kategoriId': 'tagihan', 'isSelected': true, 'amount': 400000},
-        {'kategoriId': 'tabungan', 'isSelected': true, 'amount': 1000000},
-      ],
-    },
-    {
-      'id': 'plan_hemat',
-      'title': 'Mode Hemat',
-      'allocations': [
-        {'kategoriId': 'makan_minum', 'isSelected': true, 'amount': 900000},
-        {'kategoriId': 'transportasi', 'isSelected': true, 'amount': 300000},
-        {'kategoriId': 'tabungan', 'isSelected': true, 'amount': 1800000},
-      ],
-    },
-    {
-      'id': 'plan_liburan',
-      'title': 'Dana Liburan',
-      'allocations': [
-        {'kategoriId': 'makan_minum', 'isSelected': true, 'amount': 1000000},
-        {'kategoriId': 'hiburan', 'isSelected': true, 'amount': 1500000},
-        {'kategoriId': 'transportasi', 'isSelected': true, 'amount': 800000},
-        {'kategoriId': 'tabungan', 'isSelected': true, 'amount': 700000},
-      ],
-    },
-  ];
 }
+

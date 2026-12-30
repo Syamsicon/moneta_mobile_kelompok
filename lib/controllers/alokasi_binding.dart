@@ -1,10 +1,17 @@
 import 'package:get/get.dart';
+import 'package:moneta/services/planning_service.dart';
 
 import 'alokasi_controller.dart';
 
 class AlokasiBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<AlokasiController>(() => AlokasiController());
+    if (!Get.isRegistered<PlanningService>()) {
+      Get.lazyPut<PlanningService>(() => PlanningService());
+    }
+    Get.lazyPut<AlokasiController>(
+      () => AlokasiController(service: Get.find<PlanningService>()),
+    );
   }
 }
+
