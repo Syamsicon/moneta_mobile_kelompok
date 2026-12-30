@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:moneta/models/alokasi_model.dart';
-import 'package:moneta/services/alokasi_service.dart';
+import 'package:moneta/models/kategori_catalog.dart';
+import 'package:moneta/models/rekomendasi_model.dart';
 
 class AlokasiController extends GetxController {
-  final _service = Get.find<AlokasiService>();
+  final applyVersion = 0.obs;
+
+  final kategoriList = <AlokasiModel>[].obs;
 
   final incomeController = TextEditingController();
   final selectedNavIndex = 2.obs; // 0 = Riwayat, 1 = Dashboard, 2 = Alokasi
 
-  RxDouble get monthlyIncome => _service.monthlyIncome;
-  RxList<AlokasiModel> get kategoriList => _service.kategoriList;
-  RxInt get applyVersion => _service.version;
+  RxDouble monthlyIncome = 0.0.obs;
 
   List<AlokasiModel> get selectedKategori =>
       kategoriList.where((c) => c.isSelected).toList();
@@ -22,39 +23,59 @@ class AlokasiController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _syncText(monthlyIncome.value);
-    incomeController.addListener(
-      () => _service.setIncome(double.tryParse(incomeController.text) ?? 0.0),
-    );
-    // Income changed from outside (recommendation applied) -> update the field.
-    ever<double>(monthlyIncome, _syncText);
-  }
-
-  void _syncText(double v) {
-    if ((double.tryParse(incomeController.text) ?? 0.0) == v) return; // avoid loop
-    incomeController.text = v > 0 ? v.toInt().toString() : '';
+    const defaultSelected = {'makan_minum', 'tabungan'};
+    kategoriList.assignAll([
+      for (final k in KategoriCatalog.all)
+        AlokasiModel(kategori: k, isSelected: defaultSelected.contains(k.id)),
+    ]);
   }
 
   void changeNavIndex(int index) => selectedNavIndex.value = index;
 
   void updateAlokasi(String id, double nominal) {
-    // if (nominal > monthlyIncome.value) {
-    //   final name = kategoriList.firstWhereOrNull((c) => c.id == id)?.name ?? '';
-    //   Get.snackbar('Peringatan', 'Alokasi untuk $name melebihi total pendapatan!');
-    //   return;
-    // }
-    _service.updateAmount(id, nominal);
+    updateAmount(id, nominal);
   }
 
-  void toggleSelection(String id, bool? value) =>
-      _service.toggle(id, value ?? false);
+  void toggleSelection(String id, bool? value) => toggle(id, value ?? false);
 
   void hideKategori(String id) => toggleSelection(id, false);
   void showKategori(String id) => toggleSelection(id, true);
 
+  void updateAmount(String id, double nominal) {
+    final a = _find(id);
+    if (a == null) return;
+    a.amount = nominal;
+    kategoriList.refresh();
+  }
+
+  void toggle(String id, bool selected) {
+    final a = _find(id);
+    if (a == null) return;
+    a.isSelected = selected;
+    if (!selected) a.amount = 0;
+    kategoriList.refresh();
+  }
+
+  //Berskala berdasarkan pendapatan
+  void terapkan(RekomendasiModel r) {
+    final income = monthlyIncome.value > 0 ? monthlyIncome.value : r.basis;
+    final byId = {for (final a in r.skalakan(income)) a.id: a};
+
+    for (final a in kategoriList) {
+      final rec = byId[a.id];
+      a.amount = rec?.amount ?? 0;
+      a.isSelected = rec != null && rec.amount > 0;
+    }
+    monthlyIncome.value = income;
+    kategoriList.refresh();
+    applyVersion.value++;
+  }
+
+  AlokasiModel? _find(String id) =>
+      kategoriList.firstWhereOrNull((a) => a.id == id);
+
   @override
   void onClose() {
-    incomeController.dispose();
     super.onClose();
   }
 }

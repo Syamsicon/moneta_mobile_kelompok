@@ -1,5 +1,3 @@
-
-
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -68,12 +66,12 @@ class AlokasiView extends GetView<AlokasiController> {
                             );
                           }
 
-
                           List<PieChartSectionData> sections = [];
 
                           for (int i = 0; i < selected.length; i++) {
                             final item = selected[i];
-                            double percentage = (item.amount / totalAllocated) * 100;
+                            double percentage =
+                                (item.amount / totalAllocated) * 100;
 
                             sections.add(
                               PieChartSectionData(
@@ -137,27 +135,6 @@ class AlokasiView extends GetView<AlokasiController> {
                                 ],
                               );
                             }),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 10,
-                                  height: 10,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.trackBar,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Text(
-                                  'Sisa Belum Dialokasikan',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
                           ],
                         );
                       }),
@@ -177,18 +154,19 @@ class AlokasiView extends GetView<AlokasiController> {
                             tooltip: "Tambah kategori",
                             icon: const Icon(Icons.add),
                           ),
-                            Obx (() {
-                              final totalAllocated = controller.totalAlokasi;
+                          Obx(() {
+                            final totalAllocated = controller.totalAlokasi;
 
-                              return Container(
-                                child: Text('Rp ${NumberFormat.currency(locale: 'id_ID', symbol: '').format(totalAllocated)}',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    color: AppColors.textPrimary,
-                                  ),
+                            return Container(
+                              child: Text(
+                                'Rp ${NumberFormat.currency(locale: 'id_ID', symbol: '').format(totalAllocated)}',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.textPrimary,
                                 ),
-                              );
-                            } ,),
+                              ),
+                            );
+                          }),
                           FilledButton(
                             onPressed: () {
                               Get.toNamed(AppRoutes.rekomendasi);
@@ -362,7 +340,6 @@ class AlokasiView extends GetView<AlokasiController> {
   }
 
   void _showCategoryOverlay(BuildContext context) {
-    
     Get.bottomSheet(
       Container(
         color: AppColors.bgSurface,
