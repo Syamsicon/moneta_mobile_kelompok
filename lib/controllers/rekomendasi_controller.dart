@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:moneta/controllers/alokasi_controller.dart';
 import 'package:moneta/models/alokasi_model.dart';
 import 'package:moneta/models/kategori_catalog.dart';
 import 'package:moneta/models/rekomendasi_model.dart';
-import 'package:moneta/services/alokasi_service.dart';
 import 'package:moneta/theme/app_colors.dart';
 
 class RekomendasiController extends GetxController {
   static const _pendapatan = 5000000;
   static const _pengeluaran = 4200000;
 
-  final _alokasi = Get.find<AlokasiService>();
+  final _alokasi = Get.find<AlokasiController>();
 
   final berdasarkanPendapatan = <RekomendasiModel>[].obs;
   final berdasarkanPengeluaran = <RekomendasiModel>[].obs;
