@@ -54,12 +54,7 @@ class RekomendasiController extends GetxController {
   }
 
   Future<void> konfirmasiPakai(RekomendasiModel rekomendasi) async {
-  if (sedangDipakai.value != null) return; // ignore double taps
-
-    final income = _alokasi.monthlyIncome.value;
-    final catatan = income > 0
-        ? 'Nominal akan disesuaikan dengan pendapatanmu saat ini.'
-        : 'Pendapatan akan diisi otomatis sesuai rekomendasi.';
+    if (sedangDipakai.value != null) return; // ignore double taps
 
     final ok = await Get.dialog<bool>(
       AlertDialog(

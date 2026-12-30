@@ -143,38 +143,99 @@ class AlokasiView extends GetView<AlokasiController> {
 
                       Row(
                         spacing: 8.0,
-                        mainAxisAlignment: .spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           IconButton.filled(
                             onPressed: () => _showCategoryOverlay(context),
                             style: IconButton.styleFrom(
                               backgroundColor: AppColors.brandPrimary,
                               foregroundColor: AppColors.brandOnPrimary,
+                              fixedSize: const Size(44, 44),
+                              minimumSize: const Size(44, 44),
+                              padding: EdgeInsets.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
-                            tooltip: "Tambah kategori",
+                            tooltip: 'Tambah kategori',
                             icon: const Icon(Icons.add),
                           ),
-                          Obx(() {
-                            final totalAllocated = controller.totalAlokasi;
+                          Expanded(
+                            child: Obx(() {
+                              final plannings = controller.planningList;
+                              final selectedId =
+                                  controller.selectedPlanningId.value;
+                              final validValue =
+                                  plannings.any((p) => p.id == selectedId)
+                                      ? selectedId
+                                      : null;
 
-                            return Container(
-                              child: Text(
-                                'Rp ${NumberFormat.currency(locale: 'id_ID', symbol: '').format(totalAllocated)}',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: AppColors.textPrimary,
+                              return Container(
+                                height: 44,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
                                 ),
-                              ),
-                            );
-                          }),
-                          FilledButton(
+                                decoration: BoxDecoration(
+                                  color: AppColors.bgSurface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: AppColors.borderInput,
+                                  ),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: validValue,
+                                    isExpanded: true,
+                                    dropdownColor: AppColors.bgSurface,
+                                    hint: const Text(
+                                      'Pilih perencanaan',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textPlaceholder,
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.keyboard_arrow_down,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    items: plannings
+                                        .map(
+                                          (planning) =>
+                                              DropdownMenuItem<String>(
+                                                value: planning.id,
+                                                child: Text(
+                                                  planning.title,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w500,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                        )
+                                        .toList(),
+                                    onChanged: controller.selectPlanning,
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                          IconButton(
                             onPressed: () {
                               Get.toNamed(AppRoutes.rekomendasi);
                             },
                             style: IconButton.styleFrom(
                               backgroundColor: AppColors.bgSubtle,
                               foregroundColor: AppColors.brandPrimary,
-                              minimumSize: const Size(0, 48),
+                              fixedSize: const Size(44, 44),
+                              minimumSize: const Size(44, 44),
+                              padding: EdgeInsets.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -182,25 +243,52 @@ class AlokasiView extends GetView<AlokasiController> {
                                 color: AppColors.borderAccent,
                               ),
                             ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text("Rekomendasi"),
-                                Icon(
-                                  Icons.arrow_forward,
-                                  color: AppColors.brandPrimary,
-                                  size: 20,
-                                ),
-                              ],
+                            tooltip: 'Rekomendasi',
+                            icon: const Icon(
+                              Icons.lightbulb,
+                              size: 20,
                             ),
                           ),
                         ],
                       ),
 
-                      const SizedBox(height: 20),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 16,
+                          horizontal: 16,
+                        ),
+                        child: Center(
+                          child: Obx(() {
+                            final totalAllocated = controller.totalAlokasi;
+
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Total Alokasi',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Rp ${NumberFormat.currency(locale: 'id_ID', symbol: '').format(totalAllocated)}',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            );
+                          }),
+                        ),
+                      ),
 
                       const Text(
-                        "Alokasi per kategori",
+                        'Alokasi per kategori',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -262,7 +350,7 @@ class AlokasiView extends GetView<AlokasiController> {
                                           ),
                                           TextFormField(
                                             key: ValueKey(
-                                              '${item.id}_${controller.applyVersion.value}',
+                                              '${controller.selectedPlanningId.value}_${item.id}_${controller.applyVersion.value}',
                                             ),
                                             initialValue: item.amount
                                                 .toInt()
