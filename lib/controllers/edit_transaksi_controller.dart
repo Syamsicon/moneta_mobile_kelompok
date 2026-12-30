@@ -22,7 +22,7 @@ class EditTransaksiController extends PencatatanController {
     selectedDate.value = transaksiLama.parsedDate;
     buktiPath.value = transaksiLama.iconUrl;
     if (transaksiLama.kategoriId != null) {
-      selectedKategori.value = KategoriCatalog.byId(transaksiLama.kategoriId!);
+      selectedKategori.value = KategoriCatalog.byId(transaksiLama.kategoriId);
     }
 
     isAdvancedOpen.value = true;
@@ -36,7 +36,7 @@ class EditTransaksiController extends PencatatanController {
         ) ??
         0;
 
-    if (judul.isEmpty || nominal <= 0) {
+    if (judul.isEmpty || nominal <= 0 || selectedKategori.value == null) {
       Get.snackbar(
         'Peringatan',
         'Judul dan Nominal wajib diisi',
@@ -54,7 +54,7 @@ class EditTransaksiController extends PencatatanController {
       amount: -nominal,
       iconUrl: buktiPath.value,
       description: deskripsiController.text.trim(),
-      kategoriId: selectedKategori.value?.id,
+      kategoriId: selectedKategori.value!.id ,
     );
 
     if (Get.isRegistered<RiwayatController>()) {

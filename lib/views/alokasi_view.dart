@@ -208,7 +208,7 @@ class AlokasiView extends GetView<AlokasiController> {
                         ),
                       ),
                       const SizedBox(height: 8),
-
+ 
                       Obx(() {
                         final selected = controller.selectedKategori;
                         if (selected.isEmpty) {

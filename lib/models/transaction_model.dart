@@ -6,7 +6,7 @@ class TransactionModel {
   final double amount;
   final String? iconUrl;
   final String? description;
-  final String? kategoriId;
+  final String kategoriId;
 
   const TransactionModel({
     required this.id,
@@ -14,9 +14,9 @@ class TransactionModel {
     required this.date,
     required this.location,
     required this.amount,
+    required this.kategoriId,
     this.iconUrl,
     this.description,
-    this.kategoriId,
   });
 
   DateTime? get parsedDate {

@@ -34,12 +34,12 @@ class DashboardController extends GetxController {
     super.onInit();
     // `location` sementara dipakai untuk nama kategori (sesuai target UI).
     final dummy = <List<dynamic>>[
-      ['Kopi Kenangan', '2026-10-30', 'Makan & Minum', -28000.0],
-      ['GoRide Kantor', '2026-10-29', 'Transportasi', -18500.0],
-      ['Superindo Groceries', '2026-10-28', 'Kebutuhan', -185000.0],
-      ['Spotify Family', '2026-10-27', 'Langganan', -86900.0],
-      ['Warteg Bahari', '2026-10-26', 'Makan & Minum', -24000.0],
-      ['Top Up E-Money', '2026-10-25', 'Transportasi', -100000.0],
+      ['Kopi Kenangan', '2026-10-30', 'makan_minum', -28000.0],
+      ['GoRide Kantor', '2026-10-29', 'transportasi', -18500.0],
+      ['Superindo Groceries', '2026-10-28', 'lainnya', -185000.0],
+      ['Spotify Family', '2026-10-27', 'hiburan', -86900.0],
+      ['Warteg Bahari', '2026-10-26', 'makan_minum', -24000.0],
+      ['Top Up E-Money', '2026-10-25', 'transportasi', -100000.0],
     ];
     transactions.assignAll([
       for (var i = 0; i < dummy.length; i++)
@@ -47,8 +47,9 @@ class DashboardController extends GetxController {
           id: '${i + 1}',
           merchantName: dummy[i][0] as String,
           date: dummy[i][1] as String,
-          location: dummy[i][2] as String,
+          kategoriId: dummy[i][2] as String,
           amount: dummy[i][3] as double,
+          location: ''
         ),
     ]);
   }

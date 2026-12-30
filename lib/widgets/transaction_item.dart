@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:moneta/models/kategori_catalog.dart';
 
 import '../models/transaction_model.dart';
 import '../theme/app_colors.dart';
@@ -37,14 +38,11 @@ class TransactionItem extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: AppColors.bgCanvas,
-                border: Border.all(color: AppColors.borderDefault),
-              ),
-            ),
+            Icon(
+                  KategoriCatalog.byId(transaction.kategoriId).icon,
+                  color: KategoriCatalog.byId(transaction.kategoriId).color,
+                  size: 20,
+                ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
