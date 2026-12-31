@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/kategori_catalog.dart';
 import '../models/transaction_model.dart';
 import '../network/api_exception.dart';
+import '../widgets/app_snackbar.dart';
 import 'dashboard_controller.dart';
 import 'pencatatan_controller.dart';
 import 'riwayat_controller.dart';
@@ -40,12 +40,7 @@ class EditTransaksiController extends PencatatanController {
         0;
 
     if (judul.isEmpty || nominal <= 0 || selectedKategori.value == null) {
-      Get.snackbar(
-        'Peringatan',
-        'Judul dan Nominal wajib diisi',
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.warning('Peringatan', 'Judul dan Nominal wajib diisi');
       return;
     }
 
@@ -74,30 +69,18 @@ class EditTransaksiController extends PencatatanController {
       }
 
       Get.back(result: updated);
-      Get.snackbar(
+      AppSnackbar.success(
         'Berhasil',
         'Transaksi "$judul" berhasil diperbarui',
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
       );
     } on ApiException catch (e) {
       errorMessage.value = e.isUnauthorized
           ? 'Sesi berakhir, silakan login ulang'
           : e.message;
-      Get.snackbar(
-        'Gagal',
-        errorMessage.value!,
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.error('Gagal', errorMessage.value!);
     } catch (_) {
       errorMessage.value = 'Gagal memperbarui transaksi';
-      Get.snackbar(
-        'Gagal',
-        errorMessage.value!,
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.error('Gagal', errorMessage.value!);
     } finally {
       isSaving.value = false;
     }
@@ -123,30 +106,18 @@ class EditTransaksiController extends PencatatanController {
       }
 
       Get.back(result: true);
-      Get.snackbar(
+      AppSnackbar.success(
         'Berhasil',
         'Transaksi "${transaksiLama.merchantName}" berhasil dihapus',
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
       );
     } on ApiException catch (e) {
       errorMessage.value = e.isUnauthorized
           ? 'Sesi berakhir, silakan login ulang'
           : e.message;
-      Get.snackbar(
-        'Gagal',
-        errorMessage.value!,
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.error('Gagal', errorMessage.value!);
     } catch (_) {
       errorMessage.value = 'Gagal menghapus transaksi';
-      Get.snackbar(
-        'Gagal',
-        errorMessage.value!,
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.error('Gagal', errorMessage.value!);
     } finally {
       isSaving.value = false;
     }

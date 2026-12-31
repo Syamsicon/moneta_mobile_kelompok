@@ -4,6 +4,7 @@ import '../models/kategori_catalog.dart';
 import '../models/transaction_model.dart';
 import '../network/api_exception.dart';
 import '../services/transaction_service.dart';
+import '../widgets/app_snackbar.dart';
 import 'dashboard_controller.dart';
 
 class ExpenseCategorySummary {
@@ -224,10 +225,10 @@ class RiwayatController extends GetxController {
   }
 
   void onSettingsClick() {
-    Get.snackbar('Pengaturan', 'Fitur pengaturan segera hadir');
+    AppSnackbar.info('Pengaturan', 'Fitur pengaturan segera hadir');
   }
 
   void onQuickAddClick() {
-    Get.snackbar('Quick Add', 'Fitur Quick Add segera hadir');
+    AppSnackbar.info('Quick Add', 'Fitur Quick Add segera hadir');
   }
 }

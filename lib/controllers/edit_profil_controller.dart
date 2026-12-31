@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../widgets/app_snackbar.dart';
 import 'setelan_controller.dart';
 
 class EditProfilController extends GetxController {
@@ -38,12 +39,12 @@ class EditProfilController extends GetxController {
     final confirmPassword = confirmPasswordController.text;
 
     if (username.isEmpty || email.isEmpty) {
-      Get.snackbar('Validasi', 'Username dan email wajib diisi');
+      AppSnackbar.warning('Validasi', 'Username dan email wajib diisi');
       return;
     }
 
     if (!GetUtils.isEmail(email)) {
-      Get.snackbar('Validasi', 'Format email tidak valid');
+      AppSnackbar.warning('Validasi', 'Format email tidak valid');
       return;
     }
 
@@ -53,15 +54,18 @@ class EditProfilController extends GetxController {
 
     if (isChangingPassword) {
       if (currentPassword.isEmpty) {
-        Get.snackbar('Validasi', 'Masukkan password saat ini');
+        AppSnackbar.warning('Validasi', 'Masukkan password saat ini');
         return;
       }
       if (newPassword.length < 8) {
-        Get.snackbar('Validasi', 'Password baru minimal 8 karakter');
+        AppSnackbar.warning('Validasi', 'Password baru minimal 8 karakter');
         return;
       }
       if (newPassword != confirmPassword) {
-        Get.snackbar('Validasi', 'Konfirmasi password baru tidak cocok');
+        AppSnackbar.warning(
+          'Validasi',
+          'Konfirmasi password baru tidak cocok',
+        );
         return;
       }
     }
@@ -73,7 +77,7 @@ class EditProfilController extends GetxController {
     }
 
     Get.back();
-    Get.snackbar('Berhasil', 'Perubahan profil telah disimpan');
+    AppSnackbar.success('Berhasil', 'Perubahan profil telah disimpan');
   }
 
   @override

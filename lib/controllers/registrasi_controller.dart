@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:moneta/routes/app_routes.dart';
+import '../widgets/app_snackbar.dart';
 
 class RegistrasiController extends GetxController {
   final nameController = TextEditingController();
@@ -13,13 +14,13 @@ class RegistrasiController extends GetxController {
     final password = passwordController.text.trim();
 
     if (name.isEmpty || email.isEmpty || password.isEmpty) {
-      Get.snackbar('Error', 'Please fill in all fields');
+      AppSnackbar.error('Error', 'Please fill in all fields');
       return;
     }
 
     // Skip actual registration logic for now, just show a success message
 
-    Get.snackbar('Success', 'Registration successful');
+    AppSnackbar.success('Success', 'Registration successful');
     Get.offNamed(AppRoutes.dashboard);
   }
 
