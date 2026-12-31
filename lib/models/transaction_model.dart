@@ -1,4 +1,5 @@
 import 'package:moneta/models/kategori_catalog.dart';
+import 'package:moneta/models/kategori_model.dart';
 
 class TransactionModel {
   final String id;
@@ -20,6 +21,14 @@ class TransactionModel {
     this.iconUrl,
     this.description,
   });
+
+  bool get isIncome => amount >= 0;
+  bool get isExpense => amount < 0;
+  KategoriType get transactionType =>
+      isIncome ? KategoriType.income : KategoriType.expense;
+  String get type => isIncome ? 'income' : 'expense';
+  KategoriModel get kategori =>
+      KategoriCatalog.byId(kategoriId, isIncome: isIncome);
 
   TransactionModel copyWith({
     String? id,
@@ -73,11 +82,16 @@ class TransactionModel {
             ? parsedAmount.abs()
             : parsedAmount);
 
+    final isIncomeEntry =
+        rawType == 'income' || (rawType != 'expense' && normalizedAmount >= 0);
+
     final rawCategoryId =
         (json['category_id'] ?? json['kategoriId'] ?? '').toString().trim();
     final resolvedCategoryId = rawCategoryId.isNotEmpty
         ? rawCategoryId
-        : KategoriCatalog.lainnya.id;
+        : (isIncomeEntry
+            ? KategoriCatalog.pemasukanLainnya.id
+            : KategoriCatalog.lainnya.id);
 
     return TransactionModel(
       id: json['id']?.toString() ?? '',
@@ -105,7 +119,8 @@ class TransactionModel {
       'merchant_name': merchantName,
       'transaction_date': date,
       'location': location,
-      'amount': amount,
+      'type': type,
+      'amount': amount.abs(),
       'category_id': kategoriId,
       if (iconUrl != null) 'icon_url': iconUrl,
       if (description != null) 'description': description,
@@ -122,3 +137,4 @@ class TransactionModel {
   ) =>
       transactions.map((t) => t.toJson()).toList();
 }
+
