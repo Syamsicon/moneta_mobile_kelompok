@@ -1,9 +1,22 @@
 import 'package:get/get.dart';
 
 import '../models/transaction_model.dart';
+import '../network/api_exception.dart';
 import '../routes/app_routes.dart';
+import '../services/transaction_service.dart';
 
 class DashboardController extends GetxController {
+  final TransactionService? _injectedService;
+
+  DashboardController({TransactionService? service})
+      : _injectedService = service;
+
+  TransactionService get _service =>
+      _injectedService ??
+      (Get.isRegistered<TransactionService>()
+          ? Get.find<TransactionService>()
+          : TransactionService());
+
   // Profil
   final userName = 'Sutarman, T'.obs;
   final currentDate = 'Kamis, 13 November 2026'.obs;
@@ -28,30 +41,50 @@ class DashboardController extends GetxController {
   final selectedNavIndex = 0.obs;
 
   final transactions = <TransactionModel>[].obs;
+  final isLoading = false.obs;
+  final isUsingDummyData = false.obs;
+  final errorMessage = RxnString();
 
   @override
   void onInit() {
     super.onInit();
-    // `location` sementara dipakai untuk nama kategori (sesuai target UI).
-    final dummy = <List<dynamic>>[
-      ['Kopi Kenangan', '2026-10-30', 'makan_minum', -28000.0],
-      ['GoRide Kantor', '2026-10-29', 'transportasi', -18500.0],
-      ['Superindo Groceries', '2026-10-28', 'lainnya', -185000.0],
-      ['Spotify Family', '2026-10-27', 'hiburan', -86900.0],
-      ['Warteg Bahari', '2026-10-26', 'makan_minum', -24000.0],
-      ['Top Up E-Money', '2026-10-25', 'transportasi', -100000.0],
-    ];
-    transactions.assignAll([
-      for (var i = 0; i < dummy.length; i++)
-        TransactionModel(
-          id: '${i + 1}',
-          merchantName: dummy[i][0] as String,
-          date: dummy[i][1] as String,
-          kategoriId: dummy[i][2] as String,
-          amount: dummy[i][3] as double,
-          location: ''
-        ),
-    ]);
+    loadTransactions();
+  }
+
+  /// Memuat daftar transaksi melalui [TransactionService].
+  Future<void> loadTransactions({
+    Map<String, dynamic>? query,
+    List<dynamic>? testPayload,
+  }) async {
+    isLoading.value = true;
+    errorMessage.value = null;
+    try {
+      final result = await _service.fetchTransactions(
+        query: query,
+        testPayload: testPayload,
+      );
+      transactions.assignAll(result.transactions);
+      isUsingDummyData.value = result.isFallbackDummy;
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) {
+        transactions.clear();
+        isUsingDummyData.value = false;
+        errorMessage.value = 'Sesi berakhir, silakan login ulang';
+      } else {
+        errorMessage.value = e.message;
+      }
+    } catch (_) {
+      errorMessage.value = 'Gagal memuat data transaksi';
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Memuat daftar transaksi langsung dari payload JSON mentah (untuk pengujian).
+  void loadFromPayload(List<dynamic> payload) {
+    transactions.assignAll(_service.parseTransactionList(payload));
+    isUsingDummyData.value = false;
+    errorMessage.value = null;
   }
 
   void onSettingsClick() => Get.toNamed(AppRoutes.setelan);

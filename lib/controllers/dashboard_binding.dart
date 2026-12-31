@@ -1,10 +1,16 @@
 import 'package:get/get.dart';
+import 'package:moneta/services/transaction_service.dart';
 import 'dashboard_controller.dart';
 
 class DashboardBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<DashboardController>(() => DashboardController());
+    if (!Get.isRegistered<TransactionService>()) {
+      Get.put<TransactionService>(TransactionService(), permanent: true);
+    }
+    Get.lazyPut<DashboardController>(
+      () => DashboardController(service: Get.find<TransactionService>()),
+    );
   }
 }
 

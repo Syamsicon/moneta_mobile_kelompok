@@ -1,9 +1,15 @@
 import 'package:get/get.dart';
+import 'package:moneta/services/transaction_service.dart';
 import 'edit_transaksi_controller.dart';
 
 class EditTransaksiBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<EditTransaksiController>(() => EditTransaksiController());
+    if (!Get.isRegistered<TransactionService>()) {
+      Get.put<TransactionService>(TransactionService(), permanent: true);
+    }
+    Get.lazyPut<EditTransaksiController>(
+      () => EditTransaksiController(service: Get.find<TransactionService>()),
+    );
   }
 }

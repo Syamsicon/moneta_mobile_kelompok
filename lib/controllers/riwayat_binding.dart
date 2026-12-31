@@ -1,10 +1,16 @@
 import 'package:get/get.dart';
+import 'package:moneta/services/transaction_service.dart';
 import 'riwayat_controller.dart';
 
 class RiwayatBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<RiwayatController>(() => RiwayatController());
+    if (!Get.isRegistered<TransactionService>()) {
+      Get.put<TransactionService>(TransactionService(), permanent: true);
+    }
+    Get.lazyPut<RiwayatController>(
+      () => RiwayatController(service: Get.find<TransactionService>()),
+    );
   }
 }
 

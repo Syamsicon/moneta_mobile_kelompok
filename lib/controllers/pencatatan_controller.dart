@@ -4,9 +4,24 @@ import 'package:image_picker/image_picker.dart';
 import '../models/kategori_catalog.dart';
 import '../models/kategori_model.dart';
 import '../models/transaction_model.dart';
+import '../network/api_exception.dart';
+import '../services/transaction_service.dart';
 import 'dashboard_controller.dart';
+import 'riwayat_controller.dart';
 
 class PencatatanController extends GetxController {
+  final TransactionService? _injectedService;
+
+  PencatatanController({TransactionService? service})
+      : _injectedService = service;
+
+  @protected
+  TransactionService get transactionService =>
+      _injectedService ??
+      (Get.isRegistered<TransactionService>()
+          ? Get.find<TransactionService>()
+          : TransactionService());
+
   final selectedNavIndex = 1.obs; 
 
   final judulController = TextEditingController();
@@ -18,6 +33,8 @@ class PencatatanController extends GetxController {
   final selectedKategori = Rxn<KategoriModel>();
   final isAdvancedOpen = false.obs;
   final buktiPath = RxnString();
+  final isSaving = false.obs;
+  final errorMessage = RxnString();
 
   List<KategoriModel> get daftarKategori => KategoriCatalog.all;
 
@@ -122,7 +139,17 @@ class PencatatanController extends GetxController {
     );
   }
 
-  void simpanTransaksi() {
+  @protected
+  String formatIsoDate(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
+
+  Future<void> simpanTransaksi() async {
+    if (isSaving.value) return;
+
     final judul = judulController.text.trim();
     final nominalText =
         nominalController.text.replaceAll(RegExp(r'[^0-9]'), '');
@@ -155,25 +182,58 @@ class PencatatanController extends GetxController {
     final transaksiBaru = TransactionModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       merchantName: judul,
-      date: shortDate,
+      date: formatIsoDate(selectedDate.value ?? DateTime.now()),
       location: lokasi,
       amount: -nominal,
       iconUrl: buktiPath.value,
       description: deskripsiController.text.trim(),
-      kategoriId: selectedKategori.value!.id,
+      kategoriId: selectedKategori.value?.id ?? KategoriCatalog.lainnya.id,
     );
 
-    if (Get.isRegistered<DashboardController>()) {
-      Get.find<DashboardController>().transactions.insert(0, transaksiBaru);
+    isSaving.value = true;
+    errorMessage.value = null;
+    try {
+      final saved = await transactionService.createTransaction(transaksiBaru);
+
+      if (Get.isRegistered<DashboardController>()) {
+        final list = Get.find<DashboardController>().transactions;
+        list.removeWhere((t) => t.id == saved.id);
+        list.insert(0, saved);
+      }
+      if (Get.isRegistered<RiwayatController>()) {
+        final list = Get.find<RiwayatController>().transactions;
+        list.removeWhere((t) => t.id == saved.id);
+        list.insert(0, saved);
+      }
+
+      Get.back(result: saved);
+      Get.snackbar(
+        'Berhasil',
+        'Transaksi "$judul" berhasil disimpan',
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    } on ApiException catch (e) {
+      errorMessage.value = e.isUnauthorized
+          ? 'Sesi berakhir, silakan login ulang'
+          : e.message;
+      Get.snackbar(
+        'Gagal',
+        errorMessage.value!,
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    } catch (_) {
+      errorMessage.value = 'Gagal menyimpan transaksi';
+      Get.snackbar(
+        'Gagal',
+        errorMessage.value!,
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    } finally {
+      isSaving.value = false;
     }
-
-    Get.back();
-    Get.snackbar(
-      'Berhasil',
-      'Transaksi "$judul" berhasil disimpan',
-      snackPosition: SnackPosition.BOTTOM,
-      margin: const EdgeInsets.all(16),
-    );
   }
 
   @override
