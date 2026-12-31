@@ -52,8 +52,8 @@ class AlokasiController extends GetxController {
     errorMessage.value = null;
     try {
       final result = await _service.fetchPlannings(testPayload: testPayload);
-      _applyPlannings(result.plannings);
       isUsingDummyData.value = result.isFallbackDummy;
+      _applyPlannings(result.plannings);
     } on ApiException catch (e) {
       if (e.isUnauthorized) {
         planningList.clear();
@@ -73,8 +73,8 @@ class AlokasiController extends GetxController {
   /// Parses an incoming raw JSON list payload directly into reactive state
   /// (useful for manual or automated payload testing).
   void loadFromPayload(List<dynamic> payload) {
-    _applyPlannings(_service.parsePlanningList(payload));
     isUsingDummyData.value = false;
+    _applyPlannings(_service.parsePlanningList(payload));
   }
 
   /// Persists the active planning via [PlanningService].
@@ -202,6 +202,7 @@ class AlokasiController extends GetxController {
     if (planningId == null || planningId == selectedPlanningId.value) return;
     if (!planningList.any((p) => p.id == planningId)) return;
     selectedPlanningId.value = planningId;
+    _syncServiceState();
   }
 
   void updateAlokasi(String id, double nominal) {
@@ -209,6 +210,7 @@ class AlokasiController extends GetxController {
     if (a == null) return;
     a.amount = nominal;
     planningList.refresh();
+    _syncServiceState();
   }
 
   void toggleSelection(String id, bool? value) {
@@ -218,6 +220,7 @@ class AlokasiController extends GetxController {
     a.isSelected = selected;
     if (!selected) a.amount = 0.0;
     planningList.refresh();
+    _syncServiceState();
   }
 
   void hideKategori(String id) => toggleSelection(id, false);
@@ -238,16 +241,29 @@ class AlokasiController extends GetxController {
     monthlyIncome.value = income;
     planningList.refresh();
     applyVersion.value++;
+    _syncServiceState();
   }
 
   void _applyPlannings(List<PlanningModel> plannings) {
     planningList.assignAll(plannings);
-    final currentId = selectedPlanningId.value;
-    if (currentId == null || !planningList.any((p) => p.id == currentId)) {
+    final preferredId =
+        selectedPlanningId.value ?? _service.activePlanningId.value;
+    if (preferredId != null && planningList.any((p) => p.id == preferredId)) {
+      selectedPlanningId.value = preferredId;
+    } else {
       selectedPlanningId.value =
           planningList.isNotEmpty ? planningList.first.id : null;
     }
     applyVersion.value++;
+    _syncServiceState();
+  }
+
+  void _syncServiceState() {
+    _service.syncLocalState(
+      planningList,
+      activeId: selectedPlanningId.value,
+      updateFallbackCache: isUsingDummyData.value,
+    );
   }
 
   AlokasiModel? _find(String id) =>

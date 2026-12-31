@@ -176,9 +176,9 @@ class _SaldoCard extends StatelessWidget {
                       border: Border.all(color: Colors.white54),
                     ),
                     child: Text(
-                      '${c.selisihBulan.value >= 0 ? '+' : '-'}Rp'
-                      '${_ringkas(c.selisihBulan.value.abs())} '
-                      '(${c.bulanLabel.value.substring(0, 3)})',
+                      '${c.selisihBulan >= 0 ? '+' : '-'}Rp'
+                      '${_ringkas(c.selisihBulan.abs())} '
+                      '(${c.bulanLabelShort})',
                       style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -188,7 +188,7 @@ class _SaldoCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              Text(_rp(c.totalSaldo.value),
+              Text(_rp(c.totalSaldo),
                   style: const TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.w800,
@@ -204,9 +204,9 @@ class _SaldoCard extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _flow('Masuk', _rp(c.masuk.value, sign: true),
+                    _flow('Masuk', _rp(c.masuk, sign: true),
                         const Color(0xFF6EE7B7)),
-                    _flow('Keluar', _rp(-c.keluar.value),
+                    _flow('Keluar', _rp(-c.keluar),
                         const Color(0xFFFDA4AF)),
                   ],
                 ),
@@ -247,51 +247,55 @@ class _RencanaRealitaCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.borderDefault),
       ),
-      child: Obx(() => Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Rencana | Realita',
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary)),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
-                    ),
-                    child: Text(c.bulanLabel.value,
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.brandPrimary)),
+      child: Obx(() {
+        final realitaColor =
+            c.isOverBudget ? AppColors.expense : AppColors.brandPrimary;
+        return Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Rencana | Realita',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary)),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: Container(
-                  height: 10,
-                  color: const Color(0xFFCBD5E1),
-                  alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: c.realitaFraction,
-                    child: Container(color: AppColors.brandPrimary),
-                  ),
+                  child: Text(c.bulanLabel,
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.brandPrimary)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                height: 10,
+                color: const Color(0xFFCBD5E1),
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: c.realitaFraction,
+                  child: Container(color: realitaColor),
                 ),
               ),
-              const SizedBox(height: 10),
-              _row('Rencana', const Color(0xFFCBD5E1), '100%',
-                  _rp(c.rencana.value)),
-              const SizedBox(height: 4),
-              _row('Realita', AppColors.brandPrimary, '${c.realitaPercent}%',
-                  _rp(c.realita.value)),
-            ],
-          )),
+            ),
+            const SizedBox(height: 10),
+            _row('Rencana', const Color(0xFFCBD5E1), '100%',
+                _rp(c.rencana)),
+            const SizedBox(height: 4),
+            _row('Realita', realitaColor, '${c.realitaPercent}%',
+                _rp(c.realita)),
+          ],
+        );
+      }),
     );
   }
 

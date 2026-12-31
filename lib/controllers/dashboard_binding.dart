@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:moneta/services/planning_service.dart';
 import 'package:moneta/services/transaction_service.dart';
 import 'dashboard_controller.dart';
 
@@ -8,8 +9,14 @@ class DashboardBinding extends Bindings {
     if (!Get.isRegistered<TransactionService>()) {
       Get.put<TransactionService>(TransactionService(), permanent: true);
     }
+    if (!Get.isRegistered<PlanningService>()) {
+      Get.put<PlanningService>(PlanningService(), permanent: true);
+    }
     Get.lazyPut<DashboardController>(
-      () => DashboardController(service: Get.find<TransactionService>()),
+      () => DashboardController(
+        service: Get.find<TransactionService>(),
+        planningService: Get.find<PlanningService>(),
+      ),
     );
   }
 }

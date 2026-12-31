@@ -7,7 +7,7 @@ class AlokasiBinding extends Bindings {
   @override
   void dependencies() {
     if (!Get.isRegistered<PlanningService>()) {
-      Get.lazyPut<PlanningService>(() => PlanningService());
+      Get.put<PlanningService>(PlanningService(), permanent: true);
     }
     Get.lazyPut<AlokasiController>(
       () => AlokasiController(service: Get.find<PlanningService>()),
