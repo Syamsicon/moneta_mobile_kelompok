@@ -24,7 +24,13 @@ class EditTransaksiController extends PencatatanController {
     deskripsiController.text = transaksiLama.description ?? '';
     selectedDate.value = transaksiLama.parsedDate;
     buktiPath.value = transaksiLama.iconUrl;
-    selectedKategori.value = KategoriCatalog.byId(transaksiLama.kategoriId);
+    selectedType.value = transaksiLama.transactionType;
+    final resolvedKategori = transaksiLama.kategori;
+    selectedKategori.value = resolvedKategori.type == selectedType.value
+        ? resolvedKategori
+        : (isIncome
+            ? KategoriCatalog.pemasukanLainnya
+            : KategoriCatalog.lainnya);
 
     isAdvancedOpen.value = true;
   }
@@ -39,12 +45,15 @@ class EditTransaksiController extends PencatatanController {
         ) ??
         0;
 
-    if (judul.isEmpty || nominal <= 0 || selectedKategori.value == null) {
+    if (judul.isEmpty || nominal <= 0) {
       AppSnackbar.warning('Peringatan', 'Judul dan Nominal wajib diisi');
       return;
     }
 
-    final signedAmount = transaksiLama.amount >= 0 ? nominal : -nominal;
+    final signedAmount = isIncome ? nominal : -nominal;
+    final defaultCategoryId = isIncome
+        ? KategoriCatalog.pemasukanLainnya.id
+        : KategoriCatalog.lainnya.id;
     final transaksiBaru = TransactionModel(
       id: transaksiLama.id,
       merchantName: judul,
@@ -53,7 +62,7 @@ class EditTransaksiController extends PencatatanController {
       amount: signedAmount,
       iconUrl: buktiPath.value,
       description: deskripsiController.text.trim(),
-      kategoriId: selectedKategori.value!.id,
+      kategoriId: selectedKategori.value?.id ?? defaultCategoryId,
     );
 
     isSaving.value = true;

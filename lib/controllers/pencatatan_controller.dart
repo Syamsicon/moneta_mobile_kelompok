@@ -34,13 +34,17 @@ class PencatatanController extends GetxController {
   final lokasiController = TextEditingController();
 
   final selectedDate = Rxn<DateTime>();
+  final selectedType = KategoriType.expense.obs;
   final selectedKategori = Rxn<KategoriModel>();
   final isAdvancedOpen = false.obs;
   final buktiPath = RxnString();
   final isSaving = false.obs;
   final errorMessage = RxnString();
 
-  List<KategoriModel> get daftarKategori => KategoriCatalog.all;
+  bool get isIncome => selectedType.value == KategoriType.income;
+
+  List<KategoriModel> get daftarKategori =>
+      KategoriCatalog.byType(selectedType.value);
 
   static const List<String> _namaBulan = [
     'Jan',
@@ -95,6 +99,15 @@ class PencatatanController extends GetxController {
     );
     if (picked != null) {
       selectedDate.value = picked;
+    }
+  }
+
+  void pilihTipe(KategoriType type) {
+    if (selectedType.value == type) return;
+    selectedType.value = type;
+    if (selectedKategori.value != null &&
+        selectedKategori.value!.type != type) {
+      selectedKategori.value = null;
     }
   }
 
@@ -189,18 +202,23 @@ class PencatatanController extends GetxController {
     }
 
     final lokasi = lokasiController.text.trim().isEmpty
-        ? (selectedKategori.value?.name ?? 'Lokasi')
+        ? (selectedKategori.value?.name ??
+            (isIncome ? 'Pemasukan' : 'Lokasi'))
         : lokasiController.text.trim();
+
+    final defaultCategoryId = isIncome
+        ? KategoriCatalog.pemasukanLainnya.id
+        : KategoriCatalog.lainnya.id;
 
     final transaksiBaru = TransactionModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       merchantName: judul,
       date: formatIsoDate(selectedDate.value ?? DateTime.now()),
       location: lokasi,
-      amount: -nominal,
+      amount: isIncome ? nominal : -nominal,
       iconUrl: buktiPath.value,
       description: deskripsiController.text.trim(),
-      kategoriId: selectedKategori.value?.id ?? KategoriCatalog.lainnya.id,
+      kategoriId: selectedKategori.value?.id ?? defaultCategoryId,
     );
 
     isSaving.value = true;

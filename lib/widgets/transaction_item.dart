@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:moneta/models/kategori_catalog.dart';
 
 import '../models/transaction_model.dart';
 import '../theme/app_colors.dart';
@@ -13,7 +12,7 @@ class TransactionItem extends StatelessWidget {
   const TransactionItem({super.key, required this.transaction, this.onTap});
 
   String _formatRupiah(double amount) {
-    final sign = amount < 0 ? '-' : '';
+    final sign = amount < 0 ? '-' : '+';
     final digits = amount.abs().toStringAsFixed(0);
     final withDots = digits.replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
@@ -28,6 +27,7 @@ class TransactionItem extends StatelessWidget {
     final dateLabel = date == null
         ? transaction.date
         : DateFormat('d MMM').format(date);
+    final kategori = transaction.kategori;
 
     return InkWell(
       onTap: onTap,
@@ -39,10 +39,10 @@ class TransactionItem extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-                  KategoriCatalog.byId(transaction.kategoriId).icon,
-                  color: KategoriCatalog.byId(transaction.kategoriId).color,
-                  size: 20,
-                ),
+              kategori.icon,
+              color: kategori.color,
+              size: 20,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -62,7 +62,7 @@ class TransactionItem extends StatelessWidget {
             Text(
               _formatRupiah(transaction.amount),
               style: AppTextStyles.amount.copyWith(
-                color: transaction.amount < 0
+                color: transaction.isExpense
                     ? AppColors.expense
                     : AppColors.brandPrimary,
               ),
@@ -73,3 +73,4 @@ class TransactionItem extends StatelessWidget {
     );
   }
 }
+
