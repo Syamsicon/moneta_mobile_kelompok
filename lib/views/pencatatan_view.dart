@@ -147,11 +147,17 @@ class PencatatanView extends GetView<PencatatanController> {
                             onPressed: () => Get.back(),
                           ),
                           const SizedBox(width: 12),
-                          CustomButton(
-                            text: isEdit ? 'Simpan' : 'Enter',
-                            width: 110,
-                            height: 38,
-                            onPressed: controller.simpanTransaksi,
+                          Obx(
+                            () => CustomButton(
+                              text: controller.isSaving.value
+                                  ? 'Menyimpan...'
+                                  : (isEdit ? 'Simpan' : 'Enter'),
+                              width: 110,
+                              height: 38,
+                              onPressed: controller.isSaving.value
+                                  ? () {}
+                                  : controller.simpanTransaksi,
+                            ),
                           ),
                         ],
                       ),

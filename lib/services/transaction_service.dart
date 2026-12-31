@@ -22,6 +22,13 @@ class TransactionService extends GetxService {
   /// Optional test hook untuk inject raw response sebelum backend siap.
   Future<dynamic> Function()? testFetcher;
 
+  /// State lokal untuk menjaga sinkronisasi transaksi pada mode dummy/fallback
+  /// selama backend belum tersedia.
+  List<TransactionModel>? _fallbackCache;
+
+  /// Reactive list transaksi terakhir yang berhasil dimuat/diubah.
+  final transactions = <TransactionModel>[].obs;
+
   TransactionService({
     this.apiClient,
     this.endpoint = '/transactions',
@@ -29,6 +36,29 @@ class TransactionService extends GetxService {
     this.useDummyFallback = true,
     this.testFetcher,
   });
+
+  List<TransactionModel> _ensureFallbackCache() {
+    return _fallbackCache ??= getDummyTransactions();
+  }
+
+  void _syncTransactions(List<TransactionModel> items) {
+    transactions.assignAll(items);
+  }
+
+  void _upsertInList(
+    List<TransactionModel> list,
+    TransactionModel item, {
+    bool insertAtStart = false,
+  }) {
+    final index = list.indexWhere((t) => t.id == item.id);
+    if (index != -1) {
+      list[index] = item;
+    } else if (insertAtStart) {
+      list.insert(0, item);
+    } else {
+      list.add(item);
+    }
+  }
 
   ApiClient? get _client {
     if (apiClient != null) return apiClient;
@@ -46,16 +76,20 @@ class TransactionService extends GetxService {
     List<dynamic>? testPayload,
   }) async {
     if (testPayload != null) {
+      final parsed = parseTransactionList(testPayload);
+      _syncTransactions(parsed);
       return TransactionFetchResult(
-        transactions: parseTransactionList(testPayload),
+        transactions: parsed,
         isFallbackDummy: false,
       );
     }
 
     if (testFetcher != null) {
       final raw = await testFetcher!();
+      final parsed = parseTransactionList(raw);
+      _syncTransactions(parsed);
       return TransactionFetchResult(
-        transactions: parseTransactionList(raw),
+        transactions: parsed,
         isFallbackDummy: false,
       );
     }
@@ -63,8 +97,10 @@ class TransactionService extends GetxService {
     final client = _client;
     if (client == null || !client.isInitialized) {
       if (useDummyFallback) {
+        final fallback = List<TransactionModel>.from(_ensureFallbackCache());
+        _syncTransactions(fallback);
         return TransactionFetchResult(
-          transactions: getDummyTransactions(),
+          transactions: fallback,
           isFallbackDummy: true,
         );
       }
@@ -77,20 +113,26 @@ class TransactionService extends GetxService {
         query: query,
         requireAuth: requireAuth,
       );
+      final parsed = parseTransactionList(raw);
+      _syncTransactions(parsed);
       return TransactionFetchResult(
-        transactions: parseTransactionList(raw),
+        transactions: parsed,
         isFallbackDummy: false,
       );
     } on ApiException catch (e) {
       if (e.isUnauthorized || !useDummyFallback) rethrow;
+      final fallback = List<TransactionModel>.from(_ensureFallbackCache());
+      _syncTransactions(fallback);
       return TransactionFetchResult(
-        transactions: getDummyTransactions(),
+        transactions: fallback,
         isFallbackDummy: true,
       );
     } catch (_) {
       if (!useDummyFallback) rethrow;
+      final fallback = List<TransactionModel>.from(_ensureFallbackCache());
+      _syncTransactions(fallback);
       return TransactionFetchResult(
-        transactions: getDummyTransactions(),
+        transactions: fallback,
         isFallbackDummy: true,
       );
     }
@@ -102,12 +144,20 @@ class TransactionService extends GetxService {
     Map<String, dynamic>? testPayload,
   }) async {
     if (testPayload != null) {
-      return parseTransactionItem(testPayload);
+      final created = parseTransactionItem(testPayload);
+      _upsertInList(transactions, created, insertAtStart: true);
+      transactions.refresh();
+      return created;
     }
 
     final client = _client;
     if (client == null || !client.isInitialized) {
-      if (useDummyFallback) return transaction;
+      if (useDummyFallback) {
+        final cache = _ensureFallbackCache();
+        _upsertInList(cache, transaction, insertAtStart: true);
+        _syncTransactions(cache);
+        return transaction;
+      }
       throw const ApiException('ApiClient belum diinisialisasi');
     }
 
@@ -117,12 +167,21 @@ class TransactionService extends GetxService {
         body: transaction.toJson(),
         requireAuth: requireAuth,
       );
-      return parseTransactionItem(raw, fallback: transaction);
+      final created = parseTransactionItem(raw, fallback: transaction);
+      _upsertInList(transactions, created, insertAtStart: true);
+      transactions.refresh();
+      return created;
     } on ApiException catch (e) {
       if (e.isUnauthorized || !useDummyFallback) rethrow;
+      final cache = _ensureFallbackCache();
+      _upsertInList(cache, transaction, insertAtStart: true);
+      _syncTransactions(cache);
       return transaction;
     } catch (_) {
       if (!useDummyFallback) rethrow;
+      final cache = _ensureFallbackCache();
+      _upsertInList(cache, transaction, insertAtStart: true);
+      _syncTransactions(cache);
       return transaction;
     }
   }
@@ -133,12 +192,20 @@ class TransactionService extends GetxService {
     Map<String, dynamic>? testPayload,
   }) async {
     if (testPayload != null) {
-      return parseTransactionItem(testPayload);
+      final updated = parseTransactionItem(testPayload);
+      _upsertInList(transactions, updated);
+      transactions.refresh();
+      return updated;
     }
 
     final client = _client;
     if (client == null || !client.isInitialized) {
-      if (useDummyFallback) return transaction;
+      if (useDummyFallback) {
+        final cache = _ensureFallbackCache();
+        _upsertInList(cache, transaction);
+        _syncTransactions(cache);
+        return transaction;
+      }
       throw const ApiException('ApiClient belum diinisialisasi');
     }
 
@@ -148,12 +215,21 @@ class TransactionService extends GetxService {
         body: transaction.toJson(),
         requireAuth: requireAuth,
       );
-      return parseTransactionItem(raw, fallback: transaction);
+      final updated = parseTransactionItem(raw, fallback: transaction);
+      _upsertInList(transactions, updated);
+      transactions.refresh();
+      return updated;
     } on ApiException catch (e) {
       if (e.isUnauthorized || !useDummyFallback) rethrow;
+      final cache = _ensureFallbackCache();
+      _upsertInList(cache, transaction);
+      _syncTransactions(cache);
       return transaction;
     } catch (_) {
       if (!useDummyFallback) rethrow;
+      final cache = _ensureFallbackCache();
+      _upsertInList(cache, transaction);
+      _syncTransactions(cache);
       return transaction;
     }
   }
@@ -162,7 +238,12 @@ class TransactionService extends GetxService {
   Future<void> deleteTransaction(String transactionId) async {
     final client = _client;
     if (client == null || !client.isInitialized) {
-      if (useDummyFallback) return;
+      if (useDummyFallback) {
+        final cache = _ensureFallbackCache();
+        cache.removeWhere((t) => t.id == transactionId);
+        _syncTransactions(cache);
+        return;
+      }
       throw const ApiException('ApiClient belum diinisialisasi');
     }
 
@@ -171,10 +252,17 @@ class TransactionService extends GetxService {
         '$endpoint/$transactionId',
         requireAuth: requireAuth,
       );
+      transactions.removeWhere((t) => t.id == transactionId);
     } on ApiException catch (e) {
       if (e.isUnauthorized || !useDummyFallback) rethrow;
+      final cache = _ensureFallbackCache();
+      cache.removeWhere((t) => t.id == transactionId);
+      _syncTransactions(cache);
     } catch (_) {
       if (!useDummyFallback) rethrow;
+      final cache = _ensureFallbackCache();
+      cache.removeWhere((t) => t.id == transactionId);
+      _syncTransactions(cache);
     }
   }
 

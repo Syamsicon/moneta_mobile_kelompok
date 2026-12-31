@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/kategori_catalog.dart';
 import '../models/transaction_model.dart';
+import '../network/api_exception.dart';
 import 'dashboard_controller.dart';
 import 'pencatatan_controller.dart';
 import 'riwayat_controller.dart';
 
 class EditTransaksiController extends PencatatanController {
+  EditTransaksiController({super.service});
+
   late TransactionModel transaksiLama;
 
   @override
@@ -27,7 +30,9 @@ class EditTransaksiController extends PencatatanController {
   }
 
   @override
-  void simpanTransaksi() {
+  Future<void> simpanTransaksi() async {
+    if (isSaving.value) return;
+
     final judul = judulController.text.trim();
     final nominal = double.tryParse(
           nominalController.text.replaceAll(RegExp(r'[^0-9]'), ''),
@@ -44,31 +49,107 @@ class EditTransaksiController extends PencatatanController {
       return;
     }
 
+    final signedAmount = transaksiLama.amount >= 0 ? nominal : -nominal;
     final transaksiBaru = TransactionModel(
-      id: transaksiLama.id, 
+      id: transaksiLama.id,
       merchantName: judul,
-      date: (selectedDate.value ?? DateTime.now()).toIso8601String(),
+      date: formatIsoDate(selectedDate.value ?? DateTime.now()),
       location: lokasiController.text.trim(),
-      amount: -nominal,
+      amount: signedAmount,
       iconUrl: buktiPath.value,
       description: deskripsiController.text.trim(),
-      kategoriId: selectedKategori.value!.id ,
+      kategoriId: selectedKategori.value!.id,
     );
 
-    if (Get.isRegistered<RiwayatController>()) {
-      _ganti(Get.find<RiwayatController>().transactions, transaksiBaru);
-    }
-    if (Get.isRegistered<DashboardController>()) {
-      _ganti(Get.find<DashboardController>().transactions, transaksiBaru);
-    }
+    isSaving.value = true;
+    errorMessage.value = null;
+    try {
+      final updated = await transactionService.updateTransaction(transaksiBaru);
 
-    Get.back();
-    Get.snackbar(
-      'Berhasil',
-      'Transaksi "$judul" berhasil diperbarui',
-      snackPosition: SnackPosition.BOTTOM,
-      margin: const EdgeInsets.all(16),
-    );
+      if (Get.isRegistered<RiwayatController>()) {
+        _ganti(Get.find<RiwayatController>().transactions, updated);
+      }
+      if (Get.isRegistered<DashboardController>()) {
+        _ganti(Get.find<DashboardController>().transactions, updated);
+      }
+
+      Get.back(result: updated);
+      Get.snackbar(
+        'Berhasil',
+        'Transaksi "$judul" berhasil diperbarui',
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    } on ApiException catch (e) {
+      errorMessage.value = e.isUnauthorized
+          ? 'Sesi berakhir, silakan login ulang'
+          : e.message;
+      Get.snackbar(
+        'Gagal',
+        errorMessage.value!,
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    } catch (_) {
+      errorMessage.value = 'Gagal memperbarui transaksi';
+      Get.snackbar(
+        'Gagal',
+        errorMessage.value!,
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  Future<void> hapusTransaksi() async {
+    if (isSaving.value) return;
+
+    isSaving.value = true;
+    errorMessage.value = null;
+    try {
+      await transactionService.deleteTransaction(transaksiLama.id);
+
+      if (Get.isRegistered<RiwayatController>()) {
+        Get.find<RiwayatController>()
+            .transactions
+            .removeWhere((t) => t.id == transaksiLama.id);
+      }
+      if (Get.isRegistered<DashboardController>()) {
+        Get.find<DashboardController>()
+            .transactions
+            .removeWhere((t) => t.id == transaksiLama.id);
+      }
+
+      Get.back(result: true);
+      Get.snackbar(
+        'Berhasil',
+        'Transaksi "${transaksiLama.merchantName}" berhasil dihapus',
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    } on ApiException catch (e) {
+      errorMessage.value = e.isUnauthorized
+          ? 'Sesi berakhir, silakan login ulang'
+          : e.message;
+      Get.snackbar(
+        'Gagal',
+        errorMessage.value!,
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    } catch (_) {
+      errorMessage.value = 'Gagal menghapus transaksi';
+      Get.snackbar(
+        'Gagal',
+        errorMessage.value!,
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    } finally {
+      isSaving.value = false;
+    }
   }
 
   void _ganti(RxList<TransactionModel> list, TransactionModel baru) {
