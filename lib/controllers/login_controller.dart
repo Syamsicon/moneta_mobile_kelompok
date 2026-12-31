@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:moneta/routes/app_routes.dart';
-<<<<<<< HEAD
 import 'package:moneta/network/api_exception.dart';
 import 'package:moneta/services/auth_service.dart';
-=======
 import '../widgets/app_snackbar.dart';
->>>>>>> f68f083d6a2712c759dcd652f1529951c785c726
 
 class LoginController extends GetxController {
   final nameController = TextEditingController();
@@ -22,7 +19,6 @@ class LoginController extends GetxController {
       return;
     }
 
-<<<<<<< HEAD
     isLoading.value = true;
     try {
       await Get.find<AuthService>().login(identifier: name, password: password);
@@ -32,12 +28,6 @@ class LoginController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-=======
-    // Skip actual login logic for now, just show a success message
-
-    AppSnackbar.success('Success', 'Login successful');
-    Get.offNamed(AppRoutes.dashboard);
->>>>>>> f68f083d6a2712c759dcd652f1529951c785c726
   }
 
   @override

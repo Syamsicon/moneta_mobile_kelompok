@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-<<<<<<< HEAD
 import 'package:moneta/network/api_exception.dart';
 import 'package:moneta/services/auth_service.dart';
 
-=======
 import '../widgets/app_snackbar.dart';
->>>>>>> f68f083d6a2712c759dcd652f1529951c785c726
 import 'setelan_controller.dart';
 
 class EditProfilController extends GetxController {
@@ -95,12 +92,6 @@ class EditProfilController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-<<<<<<< HEAD
-=======
-
-    Get.back();
-    AppSnackbar.success('Berhasil', 'Perubahan profil telah disimpan');
->>>>>>> f68f083d6a2712c759dcd652f1529951c785c726
   }
 
   @override
