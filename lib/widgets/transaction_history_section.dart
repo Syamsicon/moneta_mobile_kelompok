@@ -50,6 +50,7 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
               style: AppTextStyles.title,
               ),
               DateRangePickerScreen(
+                selectedDateRange: _selectedDateRange,
                 onDateRangeSelected: (range) {
                   setState(() {
                     _selectedDateRange = range;

@@ -1,4 +1,5 @@
 import 'package:moneta/models/kategori_catalog.dart';
+import 'package:moneta/models/kategori_model.dart';
 
 class TransactionModel {
   final String id;
@@ -24,6 +25,14 @@ class TransactionModel {
     this.latitude,
     this.longitude,
   });
+
+  bool get isIncome => amount >= 0;
+  bool get isExpense => amount < 0;
+  KategoriType get transactionType =>
+      isIncome ? KategoriType.income : KategoriType.expense;
+  String get type => isIncome ? 'income' : 'expense';
+  KategoriModel get kategori =>
+      KategoriCatalog.byId(kategoriId, isIncome: isIncome);
 
   TransactionModel copyWith({
     String? id,
@@ -52,9 +61,30 @@ class TransactionModel {
   }
 
   DateTime? get parsedDate {
-    final parsed = DateTime.tryParse(date);
-    if (parsed == null) return null;
-    return parsed.isUtc ? parsed.toLocal() : parsed;
+    final trimmed = date.trim();
+    if (trimmed.isEmpty) return null;
+
+    final parsed = DateTime.tryParse(trimmed);
+    if (parsed != null) {
+      return parsed.isUtc ? parsed.toLocal() : parsed;
+    }
+
+    // Fallback untuk format slash: yyyy/MM/dd atau dd/MM/yyyy
+    final parts = trimmed.split('/');
+    if (parts.length == 3) {
+      final a = int.tryParse(parts[0]);
+      final b = int.tryParse(parts[1]);
+      final c = int.tryParse(parts[2]);
+      if (a != null && b != null && c != null) {
+        if (parts[0].length == 4 && b >= 1 && b <= 12 && c >= 1 && c <= 31) {
+          return DateTime(a, b, c);
+        }
+        if (parts[2].length == 4 && b >= 1 && b <= 12 && a >= 1 && a <= 31) {
+          return DateTime(c, b, a);
+        }
+      }
+    }
+    return null;
   }
 
   String get formattedAmount {
@@ -81,11 +111,16 @@ class TransactionModel {
             ? parsedAmount.abs()
             : parsedAmount);
 
+    final isIncomeEntry =
+        rawType == 'income' || (rawType != 'expense' && normalizedAmount >= 0);
+
     final rawCategoryId =
         (json['category_id'] ?? json['kategoriId'] ?? '').toString().trim();
     final resolvedCategoryId = rawCategoryId.isNotEmpty
         ? rawCategoryId
-        : KategoriCatalog.lainnya.id;
+        : (isIncomeEntry
+            ? KategoriCatalog.pemasukanLainnya.id
+            : KategoriCatalog.lainnya.id);
 
     final rawLocation = json['location'];
     String location = '';
@@ -148,6 +183,7 @@ class TransactionModel {
           : DateTime.now().toUtc().toIso8601String(),
       'location': locationPayload,
       'amount': double.parse(positiveAmount.toStringAsFixed(2)),
+      'merchant_name': merchantName,
       'category_id': kategoriId,
       if (description != null) 'description': description,
     };
@@ -163,3 +199,4 @@ class TransactionModel {
   ) =>
       transactions.map((t) => t.toJson()).toList();
 }
+

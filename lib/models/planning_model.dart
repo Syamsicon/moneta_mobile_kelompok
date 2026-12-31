@@ -26,7 +26,8 @@ class PlanningModel {
         userId: userId,
         title: title,
         allocations: [
-          for (final k in KategoriCatalog.all) AlokasiModel(kategori: k),
+          for (final k in KategoriCatalog.expenseCategories)
+            AlokasiModel(kategori: k),
         ],
       );
 
@@ -52,8 +53,9 @@ class PlanningModel {
             [for (final a in this.allocations) a.copyWith()],
       );
 
-  /// Ensures all categories from [KategoriCatalog.all] are present while
-  /// preserving selections and amounts from this planning.
+  /// Ensures all expense/allocation categories from
+  /// [KategoriCatalog.expenseCategories] are present while preserving
+  /// selections and amounts from this planning.
   PlanningModel withFullCatalog() {
     final byId = {for (final a in allocations) a.id: a};
     return PlanningModel(
@@ -62,7 +64,7 @@ class PlanningModel {
       title: title,
       updatedAt: updatedAt,
       allocations: [
-        for (final k in KategoriCatalog.all)
+        for (final k in KategoriCatalog.expenseCategories)
           byId[k.id]?.copyWith() ?? AlokasiModel(kategori: k),
       ],
     );

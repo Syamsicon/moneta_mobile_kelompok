@@ -64,7 +64,8 @@ void main() {
       expect(kesehatan.amount, 750000.0);
 
       final full = first.withFullCatalog();
-      expect(full.allocations.length, KategoriCatalog.all.length);
+      expect(full.allocations.length, KategoriCatalog.expenseCategories.length);
+      expect(full.allocations.any((a) => a.kategori.isIncome), isFalse);
       expect(full.selectedAllocations.length, 3);
       expect(full.totalAlokasi, 2250000.0);
 
@@ -82,7 +83,7 @@ void main() {
 
       final exportedAll = full.toJson(selectedOnly: false);
       final allItems = exportedAll['allocation_items'] as List<dynamic>;
-      expect(allItems.length, KategoriCatalog.all.length);
+      expect(allItems.length, KategoriCatalog.expenseCategories.length);
       expect(allItems.first.containsKey('isSelected'), isTrue);
     });
 

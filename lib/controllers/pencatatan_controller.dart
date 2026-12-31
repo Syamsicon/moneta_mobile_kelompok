@@ -35,6 +35,7 @@ class PencatatanController extends GetxController {
   final lokasiController = TextEditingController();
 
   final selectedDate = Rxn<DateTime>();
+  final selectedType = KategoriType.expense.obs;
   final selectedKategori = Rxn<KategoriModel>();
   final selectedLocationLatitude = RxnDouble();
   final selectedLocationLongitude = RxnDouble();
@@ -43,7 +44,10 @@ class PencatatanController extends GetxController {
   final isSaving = false.obs;
   final errorMessage = RxnString();
 
-  List<KategoriModel> get daftarKategori => KategoriCatalog.all;
+  bool get isIncome => selectedType.value == KategoriType.income;
+
+  List<KategoriModel> get daftarKategori =>
+      KategoriCatalog.byType(selectedType.value);
 
   static const List<String> _namaBulan = [
     'Jan',
@@ -101,6 +105,15 @@ class PencatatanController extends GetxController {
     }
   }
 
+  void pilihTipe(KategoriType type) {
+    if (selectedType.value == type) return;
+    selectedType.value = type;
+    if (selectedKategori.value != null &&
+        selectedKategori.value!.type != type) {
+      selectedKategori.value = null;
+    }
+  }
+
   void pilihKategori(KategoriModel? kategori) {
     selectedKategori.value = kategori;
   }
@@ -155,8 +168,6 @@ class PencatatanController extends GetxController {
     buktiPath.value = null;
   }
 
-<<<<<<< HEAD
-=======
   void pilihLokasiDummy() {
     if (lokasiController.text.trim().isEmpty) {
       lokasiController.text = 'Telkom University, Bandung';
@@ -167,7 +178,6 @@ class PencatatanController extends GetxController {
     );
   }
 
->>>>>>> f68f083d6a2712c759dcd652f1529951c785c726
   @protected
   String formatIsoDate(DateTime date) {
     final year = date.year.toString().padLeft(4, '0');
@@ -195,8 +205,13 @@ class PencatatanController extends GetxController {
     }
 
     final lokasi = lokasiController.text.trim().isEmpty
-        ? (selectedKategori.value?.name ?? 'Lokasi')
+        ? (selectedKategori.value?.name ??
+            (isIncome ? 'Pemasukan' : 'Lokasi'))
         : lokasiController.text.trim();
+
+    final defaultCategoryId = isIncome
+        ? KategoriCatalog.pemasukanLainnya.id
+        : KategoriCatalog.lainnya.id;
 
     final transaksiBaru = TransactionModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -205,10 +220,10 @@ class PencatatanController extends GetxController {
       location: lokasi,
       latitude: selectedLocationLatitude.value,
       longitude: selectedLocationLongitude.value,
-      amount: -nominal,
+      amount: isIncome ? nominal : -nominal,
       iconUrl: buktiPath.value,
       description: deskripsiController.text.trim(),
-      kategoriId: selectedKategori.value?.id ?? KategoriCatalog.lainnya.id,
+      kategoriId: selectedKategori.value?.id ?? defaultCategoryId,
     );
 
     isSaving.value = true;

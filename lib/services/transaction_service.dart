@@ -324,55 +324,79 @@ class TransactionService extends GetxService {
     return null;
   }
 
-  /// Dummy fallback payloads selaras dengan data transaksi Dashboard & Riwayat.
+  /// Dummy fallback payloads selaras dengan ERD `transactions` (pemasukan & pengeluaran).
   static const List<Map<String, dynamic>> dummyTransactionPayloads = [
     {
       'id': '1',
       'merchant_name': 'Kopi Kenangan',
       'transaction_date': '2026-10-30',
+      'type': 'expense',
       'category_id': 'makan_minum',
-      'amount': -28000.0,
+      'amount': 28000.0,
       'location': '',
     },
     {
       'id': '2',
       'merchant_name': 'GoRide Kantor',
       'transaction_date': '2026-10-29',
+      'type': 'expense',
       'category_id': 'transportasi',
-      'amount': -18500.0,
+      'amount': 18500.0,
       'location': '',
     },
     {
       'id': '3',
       'merchant_name': 'Superindo Groceries',
       'transaction_date': '2026-10-28',
+      'type': 'expense',
       'category_id': 'lainnya',
-      'amount': -185000.0,
+      'amount': 185000.0,
       'location': '',
     },
     {
       'id': '4',
       'merchant_name': 'Spotify Family',
       'transaction_date': '2026-10-27',
+      'type': 'expense',
       'category_id': 'hiburan',
-      'amount': -86900.0,
+      'amount': 86900.0,
       'location': '',
     },
     {
       'id': '5',
       'merchant_name': 'Warteg Bahari',
       'transaction_date': '2026-10-26',
+      'type': 'expense',
       'category_id': 'makan_minum',
-      'amount': -24000.0,
+      'amount': 24000.0,
       'location': '',
     },
     {
       'id': '6',
       'merchant_name': 'Top Up E-Money',
       'transaction_date': '2026-10-25',
+      'type': 'expense',
       'category_id': 'transportasi',
-      'amount': -100000.0,
+      'amount': 100000.0,
       'location': '',
+    },
+    {
+      'id': '7',
+      'merchant_name': 'Gaji Bulanan',
+      'transaction_date': '2026-10-25',
+      'type': 'income',
+      'category_id': 'gaji',
+      'amount': 5500000.0,
+      'location': 'Transfer Bank',
+    },
+    {
+      'id': '8',
+      'merchant_name': 'Proyek Freelance UI',
+      'transaction_date': '2026-10-20',
+      'type': 'income',
+      'category_id': 'usaha',
+      'amount': 1250000.0,
+      'location': 'Transfer Bank',
     },
   ];
 }

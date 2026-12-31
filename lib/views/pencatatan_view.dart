@@ -79,11 +79,18 @@ class PencatatanView extends GetView<PencatatanController> {
               ),
               const SizedBox(height: 16),
 
-              CustomTextField(
-                label: 'Judul Transaksi',
-                hintText: 'Contoh: Makan siang',
-                controller: controller.judulController,
-                textInputAction: TextInputAction.next,
+              _buildTipeSelector(),
+              const SizedBox(height: 16),
+
+              Obx(
+                () => CustomTextField(
+                  label: 'Judul Transaksi',
+                  hintText: controller.isIncome
+                      ? 'Contoh: Gaji bulanan'
+                      : 'Contoh: Makan siang',
+                  controller: controller.judulController,
+                  textInputAction: TextInputAction.next,
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -246,14 +253,67 @@ class PencatatanView extends GetView<PencatatanController> {
     );
   }
 
+  Widget _buildTipeSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Jenis Transaksi', style: AppTextStyles.label),
+        const SizedBox(height: 6),
+        Obx(() {
+          final isIncome = controller.isIncome;
+          return Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppColors.bgSectionBar,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.borderDefault),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _TypeToggleOption(
+                    label: 'Pengeluaran',
+                    icon: Icons.arrow_upward_rounded,
+                    isSelected: !isIncome,
+                    activeBackground: AppColors.expenseSubtle,
+                    activeBorder: AppColors.expense,
+                    activeForeground: AppColors.expense,
+                    onTap: () => controller.pilihTipe(KategoriType.expense),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _TypeToggleOption(
+                    label: 'Pemasukan',
+                    icon: Icons.arrow_downward_rounded,
+                    isSelected: isIncome,
+                    activeBackground: AppColors.bgSubtle,
+                    activeBorder: AppColors.borderAccent,
+                    activeForeground: AppColors.brandPrimary,
+                    onTap: () => controller.pilihTipe(KategoriType.income),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
   Widget _buildKategoriDropdown() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Kategori', style: AppTextStyles.label),
         const SizedBox(height: 6),
-        Obx(
-          () => Container(
+        Obx(() {
+          final items = controller.daftarKategori;
+          final current = controller.selectedKategori.value;
+          final validValue =
+              current != null && items.contains(current) ? current : null;
+
+          return Container(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: AppColors.bgInput,
@@ -262,18 +322,20 @@ class PencatatanView extends GetView<PencatatanController> {
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<KategoriModel>(
-                value: controller.selectedKategori.value,
+                value: validValue,
                 isExpanded: true,
                 dropdownColor: AppColors.bgSurface,
                 hint: Text(
-                  'Pilih kategori...',
+                  controller.isIncome
+                      ? 'Pilih kategori pemasukan...'
+                      : 'Pilih kategori pengeluaran...',
                   style: AppTextStyles.placeholder,
                 ),
                 icon: const Icon(
                   Icons.keyboard_arrow_down,
                   color: AppColors.textMuted,
                 ),
-                items: controller.daftarKategori.map((kat) {
+                items: items.map((kat) {
                   return DropdownMenuItem<KategoriModel>(
                     value: kat,
                     child: Row(
@@ -288,8 +350,8 @@ class PencatatanView extends GetView<PencatatanController> {
                 onChanged: controller.pilihKategori,
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ],
     );
   }
@@ -883,6 +945,65 @@ class _LocationPickerDialogState extends State<_LocationPickerDialog> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TypeToggleOption extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final Color activeBackground;
+  final Color activeBorder;
+  final Color activeForeground;
+  final VoidCallback onTap;
+
+  const _TypeToggleOption({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.activeBackground,
+    required this.activeBorder,
+    required this.activeForeground,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? activeBackground : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected ? activeBorder : Colors.transparent,
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? activeForeground : AppColors.textMuted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? activeForeground : AppColors.textMuted,
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:moneta/controllers/pencatatan_controller.dart';
 import 'package:moneta/models/alokasi_model.dart';
 import 'package:moneta/models/kategori_catalog.dart';
+import 'package:moneta/models/kategori_model.dart';
 import 'package:moneta/models/transaction_model.dart';
 import 'package:moneta/network/api_client.dart';
 import 'package:moneta/network/api_exception.dart';
@@ -98,7 +100,10 @@ void main() {
           ),
         ],
       );
-      expect(updatedList.allocations.length, KategoriCatalog.all.length);
+      expect(
+        updatedList.allocations.length,
+        KategoriCatalog.expenseCategories.length,
+      );
       expect(updatedList.selectedAllocations.length, 1);
       expect(updatedList.totalAlokasi, 2000000.0);
     });
@@ -144,7 +149,11 @@ void main() {
       expect(income.kategoriId, 'tabungan');
       expect(income.amount, 5000000.0);
 
-      final roundTripped = TransactionModel.fromJson(expense.toJson());
+      final roundTrippedJson = expense.toJson();
+      expect(roundTrippedJson['type'], 'expense');
+      expect(roundTrippedJson['amount'], 150000.0);
+
+      final roundTripped = TransactionModel.fromJson(roundTrippedJson);
       expect(roundTripped.id, expense.id);
       expect(roundTripped.merchantName, expense.merchantName);
       expect(roundTripped.date, expense.date);
@@ -152,23 +161,68 @@ void main() {
       expect(roundTripped.amount, expense.amount);
       expect(roundTripped.description, expense.description);
 
-      // Missing kategoriId defaults safely to lainnya
-      final fallbackCat = TransactionModel.fromJson({
+      // Missing kategoriId defaults safely by transaction type
+      final fallbackExpenseCat = TransactionModel.fromJson({
         'id': 'tx_no_cat',
         'merchant_name': 'Warung',
         'amount': -10000,
       });
-      expect(fallbackCat.kategoriId, KategoriCatalog.lainnya.id);
+      expect(fallbackExpenseCat.kategoriId, KategoriCatalog.lainnya.id);
+
+      final fallbackIncomeCat = TransactionModel.fromJson({
+        'id': 'tx_inc_no_cat',
+        'merchant_name': 'Transfer Masuk',
+        'type': 'income',
+        'amount': 250000,
+      });
+      expect(
+        fallbackIncomeCat.kategoriId,
+        KategoriCatalog.pemasukanLainnya.id,
+      );
+      expect(fallbackIncomeCat.isIncome, isTrue);
+      expect(fallbackIncomeCat.kategori.type, KategoriType.income);
     });
 
-    test('falls back to 6 dummy transactions when ApiClient is not initialized',
+    test(
+        'falls back to 8 dummy transactions (expenses & income) when ApiClient is not initialized',
         () async {
       final service = TransactionService();
       final result = await service.fetchTransactions();
 
       expect(result.isFallbackDummy, isTrue);
-      expect(result.transactions.length, 6);
+      expect(result.transactions.length, 8);
       expect(result.transactions.first.merchantName, 'Kopi Kenangan');
+      expect(
+        result.transactions.where((t) => t.isIncome).length,
+        2,
+      );
+      expect(
+        result.transactions
+            .where((t) => t.isIncome)
+            .every((t) => t.kategori.type == KategoriType.income),
+        isTrue,
+      );
+    });
+
+    test('PencatatanController filters categories by selected transaction type',
+        () {
+      final controller = PencatatanController();
+
+      expect(controller.selectedType.value, KategoriType.expense);
+      expect(controller.daftarKategori, KategoriCatalog.expenseCategories);
+
+      controller.pilihKategori(KategoriCatalog.makanMinum);
+      expect(controller.selectedKategori.value, KategoriCatalog.makanMinum);
+
+      controller.pilihTipe(KategoriType.income);
+      expect(controller.isIncome, isTrue);
+      expect(controller.daftarKategori, KategoriCatalog.incomeCategories);
+      expect(controller.selectedKategori.value, isNull);
+
+      controller.pilihKategori(KategoriCatalog.gaji);
+      expect(controller.selectedKategori.value, KategoriCatalog.gaji);
+
+      controller.onClose();
     });
 
     test('loads test payload via envelope and deduplicates IDs', () async {
