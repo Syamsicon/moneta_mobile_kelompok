@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -6,6 +8,8 @@ import '../models/kategori_model.dart';
 import '../models/transaction_model.dart';
 import '../network/api_exception.dart';
 import '../services/transaction_service.dart';
+import '../utils/photo_compressor.dart';
+import '../utils/temp_photo_size_logger.dart';
 import 'dashboard_controller.dart';
 import 'riwayat_controller.dart';
 
@@ -107,11 +111,42 @@ class PencatatanController extends GetxController {
     try {
       final XFile? foto = await _picker.pickImage(
         source: source,
-        imageQuality: 70, 
-        maxWidth: 1080, 
+        imageQuality: 75,
+        maxWidth: 1080,
+        maxHeight: 1440,
       );
       if (foto != null) {
-        buktiPath.value = foto.path;
+        final compressedPath = await PhotoCompressor.compressToMaxSize(
+          foto.path,
+        );
+        if (compressedPath == null) {
+          Get.snackbar(
+            'Peringatan',
+            'Ukuran foto melebihi batas 500 KB, silakan pilih foto lain',
+            snackPosition: SnackPosition.BOTTOM,
+            margin: const EdgeInsets.all(16),
+          );
+          return;
+        }
+
+        buktiPath.value = compressedPath;
+        // TODO(temp): remove TempPhotoSizeLogger after checking photo sizes.
+        if (compressedPath != foto.path) {
+          unawaited(
+            TempPhotoSizeLogger.logPhotoSize(
+              foto.path,
+              source: 'image_picker_${source.name}_before',
+            ),
+          );
+        }
+        unawaited(
+          TempPhotoSizeLogger.logPhotoSize(
+            compressedPath,
+            source: compressedPath != foto.path
+                ? 'image_picker_${source.name}_compressed'
+                : 'image_picker_${source.name}',
+          ),
+        );
       }
     } catch (e) {
       Get.snackbar(
