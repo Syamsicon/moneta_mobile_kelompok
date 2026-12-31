@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:flutter_osm_plugin/flutter_osm_plugin.dart' as osm;
+
 import '../controllers/edit_transaksi_controller.dart';
 import '../controllers/pencatatan_controller.dart';
 import '../models/kategori_model.dart';
@@ -107,7 +112,7 @@ class PencatatanView extends GetView<PencatatanController> {
                 if (!controller.isAdvancedOpen.value) {
                   return const SizedBox.shrink();
                 }
-                return _buildAdvancedFields();
+                return _buildAdvancedFields(context);
               }),
 
               // Tombol toggle detail tambahan disembunyikan saat mode edit
@@ -289,7 +294,7 @@ class PencatatanView extends GetView<PencatatanController> {
     );
   }
 
-  Widget _buildAdvancedFields() {
+  Widget _buildAdvancedFields(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -425,74 +430,104 @@ class PencatatanView extends GetView<PencatatanController> {
           label: 'Lokasi Transaksi',
           hintText: 'Masukkan nama lokasi...',
           controller: controller.lokasiController,
+          onChanged: (_) {
+            controller.selectedLocationLatitude.value = null;
+            controller.selectedLocationLongitude.value = null;
+          },
           textInputAction: TextInputAction.done,
         ),
         const SizedBox(height: 10),
-        Container(
-          width: double.infinity,
-          height: 132,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.bgSectionBar,
-            border: Border.all(color: AppColors.borderDefault, width: 1),
-            borderRadius: BorderRadius.circular(8),
-          ),
+        _buildLocationPreview(context),
+      ],
+    );
+  }
+
+  Widget _buildLocationPreview(BuildContext context) {
+    return Obx(() {
+      final latitude = controller.selectedLocationLatitude.value;
+      final longitude = controller.selectedLocationLongitude.value;
+      final selectedPoint = latitude != null && longitude != null
+          ? LatLng(latitude, longitude)
+          : null;
+
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 190,
           child: Stack(
             children: [
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 28,
-                      color: AppColors.textMuted,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Pratinjau lokasi',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
+              FlutterMap(
+                options: MapOptions(
+                  initialCenter:
+                      selectedPoint ?? const LatLng(-6.972919, 107.630900),
+                  initialZoom: 13,
+                  interactionOptions: const InteractionOptions(
+                    flags: InteractiveFlag.none,
+                  ),
                 ),
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.example.moneta',
+                  ),
+                  if (selectedPoint != null)
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: selectedPoint,
+                          width: 40,
+                          height: 40,
+                          child: const Icon(
+                            Icons.location_on,
+                            color: AppColors.expense,
+                            size: 36,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ExpandableAttributionLayer(
+                    expandedBuilder: (context) =>
+                        const Text('© OpenStreetMap contributors'),
+                  ),
+                ],
               ),
-              Align(
-                alignment: Alignment.bottomRight,
-                child: OutlinedButton.icon(
-                  onPressed: controller.pilihLokasiDummy,
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: AppColors.bgSubtle,
+              Positioned(
+                right: 10,
+                bottom: 10,
+                child: FilledButton.icon(
+                  onPressed: () => _pilihLokasi(context),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.bgSurface,
                     foregroundColor: AppColors.brandPrimary,
-                    side: const BorderSide(
-                      color: AppColors.borderAccent,
-                      width: 1,
-                    ),
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    minimumSize: const Size(0, 32),
                   ),
-                  icon: const Icon(Icons.my_location, size: 14),
-                  label: Text(
-                    'Pilih Lokasi...',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.brandPrimary,
-                    ),
-                  ),
+                  icon: const Icon(Icons.map_outlined, size: 18),
+                  label: const Text('Pilih di peta'),
                 ),
               ),
             ],
           ),
         ),
-      ],
+      );
+    });
+  }
+
+  Future<void> _pilihLokasi(BuildContext context) async {
+    final latitude = controller.selectedLocationLatitude.value;
+    final longitude = controller.selectedLocationLongitude.value;
+    final initialPoint = latitude != null && longitude != null
+        ? LatLng(latitude, longitude)
+        : null;
+
+    final location = await showDialog<_SelectedLocation>(
+      context: context,
+      builder: (context) => _LocationPickerDialog(initialPoint: initialPoint),
     );
+    if (location == null) return;
+
+    controller.selectedLocationLatitude.value = location.point.latitude;
+    controller.selectedLocationLongitude.value = location.point.longitude;
+    controller.lokasiController.text = location.name;
   }
 
   void _showPilihSumberFoto() {
@@ -556,14 +591,309 @@ class PencatatanView extends GetView<PencatatanController> {
   }
 }
 
+class _SelectedLocation {
+  final LatLng point;
+  final String name;
+
+  const _SelectedLocation({required this.point, required this.name});
+}
+
+class _LocationPickerDialog extends StatefulWidget {
+  final LatLng? initialPoint;
+
+  const _LocationPickerDialog({required this.initialPoint});
+
+  @override
+  State<_LocationPickerDialog> createState() => _LocationPickerDialogState();
+}
+
+class _LocationPickerDialogState extends State<_LocationPickerDialog> {
+  static const _defaultPoint = LatLng(-6.972919, 107.630900);
+
+  final _mapController = MapController();
+  final _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  late LatLng _selectedPoint = widget.initialPoint ?? _defaultPoint;
+  String? _selectedName;
+  List<osm.SearchInfo> _suggestions = [];
+  bool _isSearching = false;
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _search(String query) {
+    _searchDebounce?.cancel();
+    if (query.trim().length < 3) {
+      setState(() {
+        _suggestions = [];
+        _isSearching = false;
+      });
+      return;
+    }
+
+    _searchDebounce = Timer(const Duration(milliseconds: 450), () async {
+      setState(() => _isSearching = true);
+      try {
+        final results = await osm.addressSuggestion(
+          query.trim(),
+          limitInformation: 5,
+          locale: 'id',
+        );
+        if (!mounted) return;
+        setState(() {
+          _suggestions = results;
+          _isSearching = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _suggestions = [];
+          _isSearching = false;
+        });
+        Get.snackbar(
+          'Pencarian lokasi gagal',
+          'Tidak dapat memuat saran alamat. Silakan coba lagi.',
+          snackPosition: SnackPosition.BOTTOM,
+          margin: const EdgeInsets.all(16),
+        );
+      }
+    });
+  }
+
+  void _selectSuggestion(osm.SearchInfo suggestion) {
+    final point = suggestion.point;
+    if (point == null) return;
+
+    final name = suggestion.address?.toString().trim() ?? '';
+    setState(() {
+      _selectedPoint = LatLng(point.latitude, point.longitude);
+      _selectedName = name.isEmpty ? null : name;
+      _suggestions = [];
+      _searchController.text = name;
+    });
+    _mapController.move(_selectedPoint, 16);
+  }
+
+  Future<void> _pickCurrentLocation() async {
+    try {
+      final point = await osm.showSimplePickerLocation(
+        context: context,
+        title: 'Pilih Lokasi Saat Ini',
+        textConfirmPicker: 'Gunakan lokasi',
+        textCancelPicker: 'Batal',
+        initCurrentUserPosition: const osm.UserTrackingOption(
+          enableTracking: true,
+          unFollowUser: false,
+        ),
+      );
+      if (point == null || !mounted) return;
+
+      setState(() {
+        _selectedPoint = LatLng(point.latitude, point.longitude);
+        _selectedName = null;
+      });
+      _mapController.move(_selectedPoint, 16);
+    } catch (_) {
+      if (!mounted) return;
+      Get.snackbar(
+        'Lokasi tidak tersedia',
+        'Pastikan izin lokasi aktif lalu coba lagi.',
+        snackPosition: SnackPosition.BOTTOM,
+        margin: const EdgeInsets.all(16),
+      );
+    }
+  }
+
+  Future<void> _confirmLocation() async {
+    var name = _selectedName;
+    if (name == null || name.trim().isEmpty) {
+      name = await osm.reverseGeocodeAddress(
+        osm.GeoPoint(
+          latitude: _selectedPoint.latitude,
+          longitude: _selectedPoint.longitude,
+        ),
+        locale: 'id',
+      );
+    }
+
+    if (!mounted) return;
+    final trimmedName = name?.trim() ?? '';
+    Navigator.of(context).pop(
+      _SelectedLocation(
+        point: _selectedPoint,
+        name: trimmedName.isNotEmpty
+            ? trimmedName
+            : '${_selectedPoint.latitude.toStringAsFixed(5)}, '
+                  '${_selectedPoint.longitude.toStringAsFixed(5)}',
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenSize = MediaQuery.sizeOf(context);
+
+    return Dialog(
+      child: SizedBox(
+        width: screenSize.width > 600 ? 520 : screenSize.width,
+        height: screenSize.height * 0.82,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Pilih Lokasi Transaksi',
+                      style: GoogleFonts.inter(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Gunakan lokasi saat ini',
+                    onPressed: _pickCurrentLocation,
+                    icon: const Icon(
+                      Icons.my_location,
+                      color: AppColors.brandPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              TextField(
+                controller: _searchController,
+                onChanged: _search,
+                decoration: InputDecoration(
+                  hintText: 'Cari nama tempat atau alamat',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _isSearching
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : null,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              if (_suggestions.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 140),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _suggestions.length,
+                    itemBuilder: (context, index) {
+                      final suggestion = _suggestions[index];
+                      final name = suggestion.address?.toString() ?? '';
+                      return ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.place_outlined),
+                        title: Text(
+                          name.isEmpty ? 'Lokasi tanpa nama' : name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => _selectSuggestion(suggestion),
+                      );
+                    },
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: FlutterMap(
+                    mapController: _mapController,
+                    options: MapOptions(
+                      initialCenter: _selectedPoint,
+                      initialZoom: widget.initialPoint == null ? 13 : 16,
+                      onTap: (_, point) {
+                        setState(() {
+                          _selectedPoint = point;
+                          _selectedName = null;
+                          _suggestions = [];
+                          _searchController.clear();
+                        });
+                        FocusScope.of(context).unfocus();
+                      },
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.example.moneta',
+                      ),
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            point: _selectedPoint,
+                            width: 44,
+                            height: 44,
+                            child: const Icon(
+                              Icons.location_on,
+                              color: AppColors.expense,
+                              size: 40,
+                            ),
+                          ),
+                        ],
+                      ),
+                      ExpandableAttributionLayer(
+                        expandedBuilder: (context) =>
+                            const Text('© OpenStreetMap contributors'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Ketuk peta untuk memilih titik, atau cari alamat di atas.',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _confirmLocation,
+                      child: const Text('Gunakan lokasi'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionHeader extends StatelessWidget {
   final String title;
   final String subtitle;
 
-  const _SectionHeader({
-    required this.title,
-    required this.subtitle,
-  });
+  const _SectionHeader({required this.title, required this.subtitle});
 
   @override
   Widget build(BuildContext context) {

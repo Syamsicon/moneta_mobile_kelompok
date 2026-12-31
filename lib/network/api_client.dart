@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:moneta/routes/app_routes.dart';
+
 import 'api_exception.dart';
 
 class ApiClient extends GetxService {
@@ -143,14 +144,24 @@ class ApiClient extends GetxService {
 
   dynamic _handleResponse(Response res) {
     if (res.statusCode == 401) {
-      final msg = res.statusText ?? 'Unauthorized';
+      final msg = _responseMessage(res) ?? 'Unauthorized';
       throw ApiException(msg, statusCode: 401);
     }
     if (res.status.hasError) {
       final code = res.statusCode;
-      final msg = res.statusText ?? 'Request failed';
+      final msg = _responseMessage(res) ?? 'Request failed';
       throw ApiException(msg, statusCode: code);
     }
     return res.body;
+  }
+
+  String? _responseMessage(Response response) {
+    final body = response.body;
+    if (body is Map) {
+      final message = body['message'];
+      if (message is String && message.isNotEmpty) return message;
+      if (message is List) return message.whereType<String>().join('\n');
+    }
+    return response.statusText;
   }
 }

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../models/kategori_catalog.dart';
 import '../models/transaction_model.dart';
 import '../network/api_exception.dart';
 import '../services/transaction_service.dart';
-import '../theme/app_colors.dart';
+import '../widgets/app_snackbar.dart';
 import 'dashboard_controller.dart';
 
 class ExpenseCategorySummary {
@@ -136,8 +137,8 @@ class RiwayatController extends GetxController {
 
     final grouped = <String, double>{};
     for (final t in expenses) {
-      final rawCategory = t.kategoriId;
-      grouped[rawCategory] = (grouped[rawCategory] ?? 0) + t.amount.abs();
+      final kategori = KategoriCatalog.byId(t.kategoriId);
+      grouped[kategori.id] = (grouped[kategori.id] ?? 0) + t.amount.abs();
     }
 
     final total = grouped.values.fold(0.0, (sum, v) => sum + v);
@@ -150,40 +151,30 @@ class RiwayatController extends GetxController {
     if (sorted.length <= 4) {
       displayEntries.addAll(sorted);
     } else {
-      displayEntries.addAll(sorted.take(3));
+      final nonLainnya = sorted
+          .where((e) => e.key != KategoriCatalog.lainnya.id)
+          .toList();
+      final topThree = nonLainnya.take(3).toList();
+      final topIds = topThree.map((e) => e.key).toSet();
       final othersTotal = sorted
-          .skip(3)
+          .where((e) => !topIds.contains(e.key))
           .fold(0.0, (sum, entry) => sum + entry.value);
-      displayEntries.add(MapEntry('Lain-lain', othersTotal));
+
+      displayEntries.addAll(topThree);
+      if (othersTotal > 0) {
+        displayEntries.add(MapEntry(KategoriCatalog.lainnya.id, othersTotal));
+      }
     }
 
-    return [
-      for (var i = 0; i < displayEntries.length; i++)
-        ExpenseCategorySummary(
-          category: displayEntries[i].key,
-          amount: displayEntries[i].value,
-          percentage: (displayEntries[i].value / total) * 100,
-          color: _colorForCategory(displayEntries[i].key, i),
-        ),
-    ];
-  }
-
-  Color _colorForCategory(String category, int index) {
-    final lower = category.toLowerCase();
-    if (lower.contains('makan')) return AppColors.chartMakan;
-    if (lower.contains('transport')) return AppColors.chartTransport;
-    if (lower.contains('langganan')) return AppColors.chartLangganan;
-    if (lower.contains('kebutuhan') || lower.contains('lain')) {
-      return AppColors.chartLain;
-    }
-
-    const palette = [
-      AppColors.chartLain,
-      AppColors.chartMakan,
-      AppColors.chartTransport,
-      AppColors.chartLangganan,
-    ];
-    return palette[index % palette.length];
+    return displayEntries.map((entry) {
+      final kategori = KategoriCatalog.byId(entry.key);
+      return ExpenseCategorySummary(
+        category: kategori.name,
+        amount: entry.value,
+        percentage: (entry.value / total) * 100,
+        color: kategori.color,
+      );
+    }).toList();
   }
 
   String get rangeBadgeLabel {
@@ -234,10 +225,10 @@ class RiwayatController extends GetxController {
   }
 
   void onSettingsClick() {
-    Get.snackbar('Pengaturan', 'Fitur pengaturan segera hadir');
+    AppSnackbar.info('Pengaturan', 'Fitur pengaturan segera hadir');
   }
 
   void onQuickAddClick() {
-    Get.snackbar('Quick Add', 'Fitur Quick Add segera hadir');
+    AppSnackbar.info('Quick Add', 'Fitur Quick Add segera hadir');
   }
 }

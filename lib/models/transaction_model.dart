@@ -9,6 +9,8 @@ class TransactionModel {
   final String? iconUrl;
   final String? description;
   final String kategoriId;
+  final double? latitude;
+  final double? longitude;
 
   const TransactionModel({
     required this.id,
@@ -19,6 +21,8 @@ class TransactionModel {
     required this.kategoriId,
     this.iconUrl,
     this.description,
+    this.latitude,
+    this.longitude,
   });
 
   TransactionModel copyWith({
@@ -30,6 +34,8 @@ class TransactionModel {
     String? iconUrl,
     String? description,
     String? kategoriId,
+    double? latitude,
+    double? longitude,
   }) {
     return TransactionModel(
       id: id ?? this.id,
@@ -40,6 +46,8 @@ class TransactionModel {
       iconUrl: iconUrl ?? this.iconUrl,
       description: description ?? this.description,
       kategoriId: kategoriId ?? this.kategoriId,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
 
@@ -79,6 +87,23 @@ class TransactionModel {
         ? rawCategoryId
         : KategoriCatalog.lainnya.id;
 
+    final rawLocation = json['location'];
+    String location = '';
+    double? latitude;
+    double? longitude;
+    if (rawLocation is Map) {
+      location = (rawLocation['name'] ?? rawLocation['address'] ?? '')
+          .toString();
+      latitude = rawLocation['lat'] is num
+          ? (rawLocation['lat'] as num).toDouble()
+          : double.tryParse(rawLocation['lat']?.toString() ?? '');
+      longitude = rawLocation['lng'] is num
+          ? (rawLocation['lng'] as num).toDouble()
+          : double.tryParse(rawLocation['lng']?.toString() ?? '');
+    } else if (rawLocation != null) {
+      location = rawLocation.toString();
+    }
+
     return TransactionModel(
       id: json['id']?.toString() ?? '',
       merchantName:
@@ -89,25 +114,41 @@ class TransactionModel {
               json['created_at'] ??
               '')
           .toString(),
-      location: (json['location'] ?? '').toString(),
+      location: location,
       amount: normalizedAmount,
       iconUrl:
           (json['icon_url'] ?? json['iconUrl'] ?? json['receipt_url'])
               ?.toString(),
       description: (json['description'] ?? json['note'])?.toString(),
       kategoriId: resolvedCategoryId,
+      latitude: latitude,
+      longitude: longitude,
     );
   }
 
   Map<String, dynamic> toJson() {
+    final positiveAmount = amount.abs();
+    final locationPayload =
+        location.trim().isEmpty && latitude == null && longitude == null
+            ? null
+            : <String, dynamic>{
+                if (location.trim().isNotEmpty) 'name': location.trim(),
+                if (latitude != null) 'lat': latitude,
+                if (longitude != null) 'lng': longitude,
+              };
+
     return {
       if (id.isNotEmpty) 'id': id,
-      'merchant_name': merchantName,
-      'transaction_date': date,
-      'location': location,
-      'amount': amount,
+      'title': merchantName,
+      'type': amount < 0 ? 'expense' : 'income',
+      'transaction_date': date.isNotEmpty
+          ? (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)
+                ? date
+                : (parsedDate?.toUtc().toIso8601String() ?? date))
+          : DateTime.now().toUtc().toIso8601String(),
+      'location': locationPayload,
+      'amount': double.parse(positiveAmount.toStringAsFixed(2)),
       'category_id': kategoriId,
-      if (iconUrl != null) 'icon_url': iconUrl,
       if (description != null) 'description': description,
     };
   }

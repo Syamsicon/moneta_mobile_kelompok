@@ -64,13 +64,33 @@ Create a `.env` file in the root directory (or in both `/client` and `/server` i
 ```bash
 # Install frontend dependencies
 flutter pub get
-
 ```
 
 ---
 
 ## 🏃 Running the Application <under_construction>
 
+Start the NestJS API from `be.moneta` after configuring its database and JWT
+secrets, then run Flutter. Android emulators use `10.0.2.2` for the host machine;
+other targets default to `localhost`.
+
+```bash
+cd be.moneta
+pnpm install
+pnpm start:dev
+```
+
+In another terminal:
+
+```bash
+flutter run
+```
+
+For a physical device or a deployed API, set its reachable URL explicitly:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://192.168.1.10:3001
+```
 
 ---
 

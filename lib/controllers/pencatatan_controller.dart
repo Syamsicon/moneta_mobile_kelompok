@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../models/kategori_catalog.dart';
 import '../models/kategori_model.dart';
 import '../models/transaction_model.dart';
@@ -11,6 +12,7 @@ import '../services/transaction_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/photo_compressor.dart';
 import '../utils/temp_photo_size_logger.dart';
+import '../widgets/app_snackbar.dart';
 import 'dashboard_controller.dart';
 import 'riwayat_controller.dart';
 
@@ -18,7 +20,7 @@ class PencatatanController extends GetxController {
   final TransactionService? _injectedService;
 
   PencatatanController({TransactionService? service})
-      : _injectedService = service;
+    : _injectedService = service;
 
   @protected
   TransactionService get transactionService =>
@@ -34,6 +36,8 @@ class PencatatanController extends GetxController {
 
   final selectedDate = Rxn<DateTime>();
   final selectedKategori = Rxn<KategoriModel>();
+  final selectedLocationLatitude = RxnDouble();
+  final selectedLocationLongitude = RxnDouble();
   final isAdvancedOpen = false.obs;
   final buktiPath = RxnString();
   final isSaving = false.obs;
@@ -116,11 +120,9 @@ class PencatatanController extends GetxController {
           foto.path,
         );
         if (compressedPath == null) {
-          Get.snackbar(
+          AppSnackbar.warning(
             'Peringatan',
             'Ukuran foto melebihi batas 500 KB, silakan pilih foto lain',
-            snackPosition: SnackPosition.BOTTOM,
-            margin: const EdgeInsets.all(16),
           );
           return;
         }
@@ -145,12 +147,7 @@ class PencatatanController extends GetxController {
         );
       }
     } catch (e) {
-      Get.snackbar(
-        'Gagal',
-        'Gagal mengambil foto',
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.error('Gagal', 'Gagal mengambil foto');
     }
   }
 
@@ -158,18 +155,19 @@ class PencatatanController extends GetxController {
     buktiPath.value = null;
   }
 
+<<<<<<< HEAD
+=======
   void pilihLokasiDummy() {
     if (lokasiController.text.trim().isEmpty) {
       lokasiController.text = 'Telkom University, Bandung';
     }
-    Get.snackbar(
+    AppSnackbar.info(
       'Lokasi Dipilih',
       'Titik lokasi: ${lokasiController.text}',
-      snackPosition: SnackPosition.BOTTOM,
-      margin: const EdgeInsets.all(16),
     );
   }
 
+>>>>>>> f68f083d6a2712c759dcd652f1529951c785c726
   @protected
   String formatIsoDate(DateTime date) {
     final year = date.year.toString().padLeft(4, '0');
@@ -187,22 +185,12 @@ class PencatatanController extends GetxController {
     final nominal = double.tryParse(nominalText) ?? 0;
 
     if (judul.isEmpty) {
-      Get.snackbar(
-        'Peringatan',
-        'Judul Transaksi wajib diisi',
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.warning('Peringatan', 'Judul Transaksi wajib diisi');
       return;
     }
 
     if (nominal <= 0) {
-      Get.snackbar(
-        'Peringatan',
-        'Nominal Wajib Diisi',
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.warning('Peringatan', 'Nominal Wajib Diisi');
       return;
     }
 
@@ -215,6 +203,8 @@ class PencatatanController extends GetxController {
       merchantName: judul,
       date: formatIsoDate(selectedDate.value ?? DateTime.now()),
       location: lokasi,
+      latitude: selectedLocationLatitude.value,
+      longitude: selectedLocationLongitude.value,
       amount: -nominal,
       iconUrl: buktiPath.value,
       description: deskripsiController.text.trim(),
@@ -238,30 +228,18 @@ class PencatatanController extends GetxController {
       }
 
       Get.back(result: saved);
-      Get.snackbar(
+      AppSnackbar.success(
         'Berhasil',
         'Transaksi "$judul" berhasil disimpan',
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
       );
     } on ApiException catch (e) {
       errorMessage.value = e.isUnauthorized
           ? 'Sesi berakhir, silakan login ulang'
           : e.message;
-      Get.snackbar(
-        'Gagal',
-        errorMessage.value!,
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.error('Gagal', errorMessage.value!);
     } catch (_) {
       errorMessage.value = 'Gagal menyimpan transaksi';
-      Get.snackbar(
-        'Gagal',
-        errorMessage.value!,
-        snackPosition: SnackPosition.BOTTOM,
-        margin: const EdgeInsets.all(16),
-      );
+      AppSnackbar.error('Gagal', errorMessage.value!);
     } finally {
       isSaving.value = false;
     }

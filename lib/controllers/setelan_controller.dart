@@ -1,9 +1,12 @@
 import 'package:get/get.dart';
+
+import '../services/auth_service.dart';
 import '../routes/app_routes.dart';
+import '../widgets/app_snackbar.dart';
 
 class SetelanController extends GetxController {
-  final userName = 'TATANG SUTARMAN'.obs;
-  final userEmail = 'tatang.sutarman@moneta.id'.obs;
+  final userName = ''.obs;
+  final userEmail = ''.obs;
 
   final modeOptions = const ['Terang', 'Gelap'];
   final bahasaOptions = const ['Indonesia', 'English'];
@@ -13,6 +16,14 @@ class SetelanController extends GetxController {
   final selectedBahasa = 'Indonesia'.obs;
   final selectedMataUang = 'IDR'.obs;
   final isNotifikasiAktif = true.obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    final user = Get.find<AuthService>().user.value;
+    userName.value = user?.username ?? '';
+    userEmail.value = user?.email ?? '';
+  }
 
   void setMode(String value) => selectedMode.value = value;
   void setBahasa(String value) => selectedBahasa.value = value;
@@ -24,19 +35,22 @@ class SetelanController extends GetxController {
   }
 
   void onEksporTransaksiTap() {
-    Get.snackbar('Ekspor transaksi', 'Fitur ekspor transaksi segera hadir');
+    AppSnackbar.info(
+      'Ekspor transaksi',
+      'Fitur ekspor transaksi segera hadir',
+    );
   }
 
   void onPusatBantuanTap() {
-    Get.snackbar('Pusat bantuan', 'Hubungi tim dukungan Moneta');
+    AppSnackbar.info('Pusat bantuan', 'Hubungi tim dukungan Moneta');
   }
 
   void onKebijakanPrivasiTap() {
-    Get.snackbar('Kebijakan privasi', 'Kebijakan privasi Moneta');
+    AppSnackbar.info('Kebijakan privasi', 'Kebijakan privasi Moneta');
   }
 
-  void logout() {
+  Future<void> logout() async {
+    await Get.find<AuthService>().clearSession();
     Get.offAllNamed(AppRoutes.login);
   }
 }
-

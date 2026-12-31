@@ -164,7 +164,7 @@ class TransactionService extends GetxService {
     try {
       final raw = await client.postData(
         endpoint,
-        body: transaction.toJson(),
+        body: _writePayload(transaction),
         requireAuth: requireAuth,
       );
       final created = parseTransactionItem(raw, fallback: transaction);
@@ -212,7 +212,7 @@ class TransactionService extends GetxService {
     try {
       final raw = await client.putData(
         '$endpoint/${transaction.id}',
-        body: transaction.toJson(),
+        body: _writePayload(transaction),
         requireAuth: requireAuth,
       );
       final updated = parseTransactionItem(raw, fallback: transaction);
@@ -294,6 +294,16 @@ class TransactionService extends GetxService {
     }
     if (fallback != null) return fallback;
     throw const ApiException('Format respons transaksi tidak valid');
+  }
+
+  Map<String, dynamic> _writePayload(TransactionModel transaction) {
+    final payload = Map<String, dynamic>.from(transaction.toJson());
+    payload.remove('id');
+    payload.remove('icon_url');
+    payload.remove('merchant_name');
+    payload.remove('kategoriId');
+    payload.remove('date');
+    return payload;
   }
 
   List<dynamic> _extractList(dynamic raw) {

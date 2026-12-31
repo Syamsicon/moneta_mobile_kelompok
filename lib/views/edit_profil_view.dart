@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../controllers/edit_profil_controller.dart';
 import '../theme/app_colors.dart';
 import '../widgets/custom_button.dart';
@@ -40,10 +41,7 @@ class EditProfilView extends GetView<EditProfilController> {
           preferredSize: const Size.fromHeight(1),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Container(
-              height: 1,
-              color: AppColors.borderDefault,
-            ),
+            child: Container(height: 1, color: AppColors.borderDefault),
           ),
         ),
       ),
@@ -165,13 +163,18 @@ class EditProfilView extends GetView<EditProfilController> {
   Widget _buildSaveSection() {
     return Column(
       children: [
-        CustomButton(
-          text: 'Simpan perubahan',
-          height: 44,
-          borderRadius: 50,
-          backgroundColor: AppColors.brandPrimary,
-          textColor: AppColors.brandOnPrimary,
-          onPressed: controller.simpanPerubahan,
+        Obx(
+          () => CustomButton(
+            text: controller.isLoading.value
+                ? 'Menyimpan...'
+                : 'Simpan perubahan',
+            isLoading: controller.isLoading.value,
+            height: 44,
+            borderRadius: 50,
+            backgroundColor: AppColors.brandPrimary,
+            textColor: AppColors.brandOnPrimary,
+            onPressed: controller.simpanPerubahan,
+          ),
         ),
         const SizedBox(height: 12),
         Text(
@@ -192,10 +195,7 @@ class _SectionHeader extends StatelessWidget {
   final String title;
   final String subtitle;
 
-  const _SectionHeader({
-    required this.title,
-    required this.subtitle,
-  });
+  const _SectionHeader({required this.title, required this.subtitle});
 
   @override
   Widget build(BuildContext context) {

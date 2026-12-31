@@ -6,7 +6,10 @@ class EditTransaksiBinding extends Bindings {
   @override
   void dependencies() {
     if (!Get.isRegistered<TransactionService>()) {
-      Get.put<TransactionService>(TransactionService(), permanent: true);
+      Get.put<TransactionService>(
+        TransactionService(useDummyFallback: false),
+        permanent: true,
+      );
     }
     Get.lazyPut<EditTransaksiController>(
       () => EditTransaksiController(service: Get.find<TransactionService>()),
