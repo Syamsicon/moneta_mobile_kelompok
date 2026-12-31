@@ -15,9 +15,6 @@ class DashboardBinding extends Bindings {
     if (!Get.isRegistered<PlanningService>()) {
       Get.put<PlanningService>(PlanningService(), permanent: true);
     }
-    if (!Get.isRegistered<PlanningService>()) {
-      Get.put<PlanningService>(PlanningService(), permanent: true);
-    }
     Get.lazyPut<DashboardController>(
       () => DashboardController(
         service: Get.find<TransactionService>(),

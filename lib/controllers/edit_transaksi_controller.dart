@@ -21,6 +21,8 @@ class EditTransaksiController extends PencatatanController {
     judulController.text = transaksiLama.merchantName;
     nominalController.text = transaksiLama.amount.abs().toInt().toString();
     lokasiController.text = transaksiLama.location;
+    selectedLocationLatitude.value = transaksiLama.latitude;
+    selectedLocationLongitude.value = transaksiLama.longitude;
     deskripsiController.text = transaksiLama.description ?? '';
     selectedDate.value = transaksiLama.parsedDate;
     buktiPath.value = transaksiLama.iconUrl;

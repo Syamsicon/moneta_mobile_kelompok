@@ -120,54 +120,6 @@ class DashboardController extends GetxController {
   int get realitaPercent =>
       rencana <= 0 ? 0 : ((realita / rencana) * 100).round();
 
-  DateTime get activeMonth {
-    DateTime? latest;
-    for (final t in transactions) {
-      final dt = t.parsedDate;
-      if (dt != null && (latest == null || dt.isAfter(latest))) {
-        latest = dt;
-      }
-    }
-    return latest ?? DateTime.now();
-  }
-
-  String get bulanLabel => _months[activeMonth.month - 1];
-  String get bulanLabelShort => _shortMonths[activeMonth.month - 1];
-
-  List<TransactionModel> get _activeMonthTransactions {
-    final anchor = activeMonth;
-    return transactions.where((t) {
-      final dt = t.parsedDate;
-      return dt != null && dt.year == anchor.year && dt.month == anchor.month;
-    }).toList();
-  }
-
-  // Saldo & arus kas bulan aktif (reaktif dari daftar transaksi)
-  double get masuk => _activeMonthTransactions
-      .where((t) => t.amount > 0)
-      .fold(0.0, (sum, t) => sum + t.amount);
-
-  double get keluar => _activeMonthTransactions
-      .where((t) => t.amount < 0)
-      .fold(0.0, (sum, t) => sum + t.amount.abs());
-
-  double get selisihBulan => masuk - keluar;
-
-  double get totalSaldo =>
-      transactions.fold(0.0, (sum, t) => sum + t.amount);
-
-  // Rencana vs Realita (terhubung ke PlanningService aktif & transaksi bulan aktif)
-  double get rencana => _planningService.activePlanning?.totalAlokasi ?? 0.0;
-  double get realita => keluar;
-
-  bool get isOverBudget => rencana > 0 && realita > rencana;
-
-  double get realitaFraction =>
-      rencana <= 0 ? 0.0 : (realita / rencana).clamp(0.0, 1.0);
-
-  int get realitaPercent =>
-      rencana <= 0 ? 0 : ((realita / rencana) * 100).round();
-
   @override
   void onInit() {
     super.onInit();

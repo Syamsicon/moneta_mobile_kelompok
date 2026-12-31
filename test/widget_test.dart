@@ -9,7 +9,7 @@ void main() {
 
     
     expect(find.text('Login'), findsWidgets);
-    expect(find.text('Nama'), findsWidgets);
+    expect(find.text('Username atau email'), findsWidgets);
     expect(find.text('Password'), findsWidgets);
     expect(find.text('Keluar'), findsOneWidget);
     expect(find.text('Daftar'), findsOneWidget);
