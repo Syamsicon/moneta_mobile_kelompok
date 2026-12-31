@@ -1,5 +1,3 @@
-import 'package:moneta/models/kategori_catalog.dart';
-
 class TransactionModel {
   final String id;
   final String merchantName;
@@ -21,28 +19,6 @@ class TransactionModel {
     this.description,
   });
 
-  TransactionModel copyWith({
-    String? id,
-    String? merchantName,
-    String? date,
-    String? location,
-    double? amount,
-    String? iconUrl,
-    String? description,
-    String? kategoriId,
-  }) {
-    return TransactionModel(
-      id: id ?? this.id,
-      merchantName: merchantName ?? this.merchantName,
-      date: date ?? this.date,
-      location: location ?? this.location,
-      amount: amount ?? this.amount,
-      iconUrl: iconUrl ?? this.iconUrl,
-      description: description ?? this.description,
-      kategoriId: kategoriId ?? this.kategoriId,
-    );
-  }
-
   DateTime? get parsedDate {
     final parsed = DateTime.tryParse(date);
     if (parsed == null) return null;
@@ -59,66 +35,29 @@ class TransactionModel {
     return isNegative ? '-Rp$formatted' : 'Rp$formatted';
   }
 
-  /// Kompatibel dengan payload snake_case ERD maupun camelCase legacy.
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
-    final rawAmount = json['amount'];
-    final parsedAmount = rawAmount is num
-        ? rawAmount.toDouble()
-        : double.tryParse(rawAmount?.toString() ?? '') ?? 0.0;
-
-    final rawType = json['type']?.toString().toLowerCase();
-    final normalizedAmount = rawType == 'expense' && parsedAmount > 0
-        ? -parsedAmount
-        : (rawType == 'income' && parsedAmount < 0
-            ? parsedAmount.abs()
-            : parsedAmount);
-
-    final rawCategoryId =
-        (json['category_id'] ?? json['kategoriId'] ?? '').toString().trim();
-    final resolvedCategoryId = rawCategoryId.isNotEmpty
-        ? rawCategoryId
-        : KategoriCatalog.lainnya.id;
-
     return TransactionModel(
-      id: json['id']?.toString() ?? '',
-      merchantName:
-          (json['merchant_name'] ?? json['merchantName'] ?? json['title'] ?? '')
-              .toString(),
-      date: (json['transaction_date'] ??
-              json['date'] ??
-              json['created_at'] ??
-              '')
-          .toString(),
-      location: (json['location'] ?? '').toString(),
-      amount: normalizedAmount,
-      iconUrl:
-          (json['icon_url'] ?? json['iconUrl'] ?? json['receipt_url'])
-              ?.toString(),
-      description: (json['description'] ?? json['note'])?.toString(),
-      kategoriId: resolvedCategoryId,
+      id: json['id'] ?? '',
+      merchantName: json['merchantName'] ?? '',
+      date: json['date'] ?? '',
+      location: json['location'] ?? '',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      iconUrl: json['iconUrl'],
+      description: json['description'],
+      kategoriId: json['kategoriId'],
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      if (id.isNotEmpty) 'id': id,
-      'merchant_name': merchantName,
-      'transaction_date': date,
+      'id': id,
+      'merchantName': merchantName,
+      'date': date,
       'location': location,
       'amount': amount,
-      'category_id': kategoriId,
-      if (iconUrl != null) 'icon_url': iconUrl,
-      if (description != null) 'description': description,
+      'iconUrl': iconUrl,
+      'description': description,
+      'kategoriId': kategoriId,
     };
   }
-
-  static List<TransactionModel> listFromJson(List<dynamic> jsonList) => jsonList
-      .whereType<Map>()
-      .map((item) => TransactionModel.fromJson(Map<String, dynamic>.from(item)))
-      .toList();
-
-  static List<Map<String, dynamic>> listToJson(
-    List<TransactionModel> transactions,
-  ) =>
-      transactions.map((t) => t.toJson()).toList();
 }
