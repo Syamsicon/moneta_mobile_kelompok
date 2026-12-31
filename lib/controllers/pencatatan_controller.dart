@@ -8,6 +8,7 @@ import '../models/kategori_model.dart';
 import '../models/transaction_model.dart';
 import '../network/api_exception.dart';
 import '../services/transaction_service.dart';
+import '../theme/app_colors.dart';
 import '../utils/photo_compressor.dart';
 import '../utils/temp_photo_size_logger.dart';
 import 'dashboard_controller.dart';
@@ -25,8 +26,6 @@ class PencatatanController extends GetxController {
       (Get.isRegistered<TransactionService>()
           ? Get.find<TransactionService>()
           : TransactionService());
-
-  final selectedNavIndex = 1.obs; 
 
   final judulController = TextEditingController();
   final nominalController = TextEditingController();
@@ -68,10 +67,6 @@ class PencatatanController extends GetxController {
     return '${date.day} ${_namaBulan[date.month - 1]}';
   }
 
-  void changeNavIndex(int index) {
-    selectedNavIndex.value = index;
-  }
-
   void toggleAdvanced() {
     isAdvancedOpen.value = !isAdvancedOpen.value;
   }
@@ -87,9 +82,10 @@ class PencatatanController extends GetxController {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Colors.black,
-              onPrimary: Colors.white,
-              onSurface: Colors.black,
+              primary: AppColors.brandPrimary,
+              onPrimary: AppColors.brandOnPrimary,
+              surface: AppColors.bgSurface,
+              onSurface: AppColors.textPrimary,
             ),
           ),
           child: child!,

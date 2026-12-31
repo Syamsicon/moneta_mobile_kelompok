@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../controllers/edit_transaksi_controller.dart';
 import '../controllers/pencatatan_controller.dart';
@@ -10,10 +11,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
-import '../widgets/top_nav_bar.dart';
 
 class PencatatanView extends GetView<PencatatanController> {
-
   final bool isEdit;
 
   const PencatatanView({super.key, this.isEdit = false});
@@ -26,203 +25,218 @@ class PencatatanView extends GetView<PencatatanController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Obx(
-              () => TopNavBar(
-                selectedIndex: controller.selectedNavIndex.value,
-                onNavTap: controller.changeNavIndex,
-              ),
+      backgroundColor: AppColors.bgCanvas,
+      appBar: AppBar(
+        toolbarHeight: 56,
+        backgroundColor: AppColors.bgCanvas,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.chevron_left,
+            color: AppColors.textPrimary,
+            size: 28,
+          ),
+          onPressed: Get.back,
+        ),
+        title: Text(
+          isEdit ? 'Edit Transaksi' : 'Input Transaksi',
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              height: 1,
+              color: AppColors.borderDefault,
             ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: AppColors.sheetWhite,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    topRight: Radius.circular(16),
-                  ),
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 20,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Text(
-                          isEdit ? 'Edit Transaksi' : 'Input Transaksi',
-                          style: AppTextStyles.title.copyWith(fontSize: 22),
+          ),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionHeader(
+                title: 'INFORMASI TRANSAKSI',
+                subtitle: isEdit
+                    ? 'Perbarui detail transaksi yang sudah tercatat.'
+                    : 'Isi detail utama transaksi kamu.',
+              ),
+              const SizedBox(height: 16),
+
+              CustomTextField(
+                label: 'Judul Transaksi',
+                hintText: 'Contoh: Makan siang',
+                controller: controller.judulController,
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 16),
+
+              CustomTextField(
+                label: 'Nominal',
+                hintText: 'Rp28.000',
+                controller: controller.nominalController,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+              ),
+              const SizedBox(height: 16),
+
+              _buildTanggalSection(context),
+              const SizedBox(height: 16),
+
+              _buildKategoriDropdown(),
+              const SizedBox(height: 20),
+
+              const Divider(
+                height: 1,
+                thickness: 1,
+                color: AppColors.borderDefault,
+              ),
+
+              Obx(() {
+                if (!controller.isAdvancedOpen.value) {
+                  return const SizedBox.shrink();
+                }
+                return _buildAdvancedFields();
+              }),
+
+              // Tombol toggle detail tambahan disembunyikan saat mode edit
+              if (!isEdit) ...[
+                const SizedBox(height: 16),
+                Center(
+                  child: Obx(
+                    () => InkWell(
+                      onTap: controller.toggleAdvanced,
+                      borderRadius: BorderRadius.circular(50),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
                         ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      CustomTextField(
-                        label: 'Judul Transaksi',
-                        hintText: 'Ikan',
-                        controller: controller.judulController,
-                      ),
-                      const SizedBox(height: 16),
-
-                      CustomTextField(
-                        label: 'Nominal',
-                        hintText: 'Rp28.000',
-                        controller: controller.nominalController,
-                        keyboardType: TextInputType.number,
-                      ),
-                      const SizedBox(height: 16),
-
-                      _buildTanggalSection(context),
-                      const SizedBox(height: 16),
-
-                      _buildKategoriDropdown(),
-                      const SizedBox(height: 16),
-
-                      const Divider(
-                        color: AppColors.border,
-                        thickness: 0.8,
-                      ),
-
-                      Obx(() {
-                        if (!controller.isAdvancedOpen.value) {
-                          return const SizedBox.shrink();
-                        }
-                        return _buildAdvancedFields();
-                      }),
-
-                      const SizedBox(height: 8),
-
-                      // Tombol toggle Advance disembunyikan saat mode edit
-                      if (!isEdit)
-                      Center(
-                        child: InkWell(
-                          onTap: controller.toggleAdvanced,
-                          borderRadius: BorderRadius.circular(8),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            child: Obx(
-                              () => Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'Advance Fields',
-                                    style: AppTextStyles.label.copyWith(
-                                      color: AppColors.grey,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Icon(
-                                    controller.isAdvancedOpen.value
-                                        ? Icons.keyboard_arrow_up
-                                        : Icons.keyboard_arrow_down,
-                                    color: AppColors.grey,
-                                    size: 20,
-                                  ),
-                                ],
+                        decoration: BoxDecoration(
+                          color: AppColors.bgSubtle,
+                          borderRadius: BorderRadius.circular(50),
+                          border: Border.all(
+                            color: AppColors.borderAccent,
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              controller.isAdvancedOpen.value
+                                  ? 'Sembunyikan Detail Tambahan'
+                                  : 'Detail Tambahan',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.brandPrimary,
                               ),
                             ),
-                          ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              controller.isAdvancedOpen.value
+                                  ? Icons.keyboard_arrow_up
+                                  : Icons.keyboard_arrow_down,
+                              color: AppColors.brandPrimary,
+                              size: 18,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 16),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          CustomButton(
-                            text: 'Keluar',
-                            isOutlined: true,
-                            width: 110,
-                            height: 38,
-                            onPressed: () => Get.back(),
-                          ),
-                          const SizedBox(width: 12),
-                          Obx(
-                            () => CustomButton(
-                              text: controller.isSaving.value
-                                  ? 'Menyimpan...'
-                                  : (isEdit ? 'Simpan' : 'Enter'),
-                              width: 110,
-                              height: 38,
-                              onPressed: controller.isSaving.value
-                                  ? () {}
-                                  : controller.simpanTransaksi,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
+              ],
+
+              const SizedBox(height: 28),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: CustomButton(
+                      text: 'Batal',
+                      isOutlined: true,
+                      height: 44,
+                      borderRadius: 50,
+                      backgroundColor: AppColors.bgSurface,
+                      borderColor: AppColors.borderInput,
+                      textColor: AppColors.textPrimary,
+                      onPressed: Get.back,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Obx(
+                      () => CustomButton(
+                        text: 'Simpan',
+                        height: 44,
+                        borderRadius: 50,
+                        isLoading: controller.isSaving.value,
+                        onPressed: controller.simpanTransaksi,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildTanggalSection(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Tanggal', style: AppTextStyles.label),
-            const SizedBox(height: 2),
-            Obx(
-              () => Text(
-                controller.formattedDate,
-                style: controller.selectedDate.value == null
-                    ? AppTextStyles.placeholder.copyWith(fontSize: 12)
-                    : AppTextStyles.input.copyWith(fontSize: 12),
+        Text('Tanggal', style: AppTextStyles.label),
+        const SizedBox(height: 6),
+        Obx(() {
+          final hasDate = controller.selectedDate.value != null;
+          return InkWell(
+            onTap: () => controller.pilihTanggal(context),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.bgInput,
+                border: Border.all(color: AppColors.borderInput, width: 1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      hasDate ? controller.formattedDate : 'Pilih tanggal',
+                      style: hasDate
+                          ? AppTextStyles.input
+                          : AppTextStyles.placeholder,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.calendar_month,
+                    size: 20,
+                    color: AppColors.brandPrimary,
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-        InkWell(
-          onTap: () => controller.pilihTanggal(context),
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border, width: 1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Obx(
-                  () => Text(
-                    controller.selectedDate.value == null
-                        ? 'Pilih Tanggal'
-                        : controller.formattedDate,
-                    style: controller.selectedDate.value == null
-                        ? AppTextStyles.placeholder.copyWith(fontSize: 13)
-                        : AppTextStyles.input.copyWith(fontSize: 13),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.keyboard_arrow_down,
-                  size: 18,
-                  color: AppColors.textPrimary,
-                ),
-              ],
-            ),
-          ),
-        ),
+          );
+        }),
       ],
     );
   }
@@ -237,20 +251,22 @@ class PencatatanView extends GetView<PencatatanController> {
           () => Container(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border, width: 1),
-              borderRadius: BorderRadius.circular(24),
+              color: AppColors.bgInput,
+              border: Border.all(color: AppColors.borderInput, width: 1),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<KategoriModel>(
                 value: controller.selectedKategori.value,
                 isExpanded: true,
+                dropdownColor: AppColors.bgSurface,
                 hint: Text(
-                  'Filter...',
-                  style: AppTextStyles.input.copyWith(fontSize: 13),
+                  'Pilih kategori...',
+                  style: AppTextStyles.placeholder,
                 ),
                 icon: const Icon(
                   Icons.keyboard_arrow_down,
-                  color: AppColors.textPrimary,
+                  color: AppColors.textMuted,
                 ),
                 items: controller.daftarKategori.map((kat) {
                   return DropdownMenuItem<KategoriModel>(
@@ -258,7 +274,7 @@ class PencatatanView extends GetView<PencatatanController> {
                     child: Row(
                       children: [
                         Icon(kat.icon, size: 18, color: kat.color),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Text(kat.name, style: AppTextStyles.input),
                       ],
                     ),
@@ -277,7 +293,12 @@ class PencatatanView extends GetView<PencatatanController> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 12),
+        const SizedBox(height: 20),
+        const _SectionHeader(
+          title: 'DETAIL TAMBAHAN',
+          subtitle: 'Opsional: tambahkan deskripsi, foto bukti, dan lokasi.',
+        ),
+        const SizedBox(height: 16),
 
         Text('Deskripsi', style: AppTextStyles.label),
         const SizedBox(height: 6),
@@ -286,38 +307,40 @@ class PencatatanView extends GetView<PencatatanController> {
           maxLines: 3,
           style: AppTextStyles.input,
           decoration: InputDecoration(
-            hintText: 'Kucing terbang diatas genteng...',
+            hintText: 'Tambahkan catatan transaksi...',
             hintStyle: AppTextStyles.placeholder,
+            filled: true,
+            fillColor: AppColors.bgInput,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 12,
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppColors.border, width: 1),
+              borderSide: const BorderSide(
+                color: AppColors.borderInput,
+                width: 1,
+              ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppColors.border, width: 1),
+              borderSide: const BorderSide(
+                color: AppColors.borderInput,
+                width: 1,
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppColors.border, width: 1),
+              borderSide: const BorderSide(
+                color: AppColors.brandPrimary,
+                width: 1.5,
+              ),
             ),
           ),
         ),
         const SizedBox(height: 16),
 
         Text('Bukti', style: AppTextStyles.label),
-        const SizedBox(height: 2),
-        Obx(
-          () => Text(
-            controller.buktiPath.value == null
-                ? 'belum dipilih...'
-                : 'Foto bukti telah dipilih',
-            style: AppTextStyles.placeholder.copyWith(fontSize: 12),
-          ),
-        ),
         const SizedBox(height: 6),
         Obx(() {
           final path = controller.buktiPath.value;
@@ -326,33 +349,67 @@ class PencatatanView extends GetView<PencatatanController> {
             borderRadius: BorderRadius.circular(8),
             child: Container(
               width: double.infinity,
-              height: 110,
+              height: 128,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                border: Border.all(color: AppColors.border, width: 1),
+                color: AppColors.bgInput,
+                border: Border.all(color: AppColors.borderInput, width: 1),
                 borderRadius: BorderRadius.circular(8),
               ),
               alignment: Alignment.center,
               child: path == null
-  
-                  ? const Icon(Icons.add, size: 36, color: AppColors.grey)
-       
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.bgSubtle,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.borderAccent),
+                          ),
+                          child: const Icon(
+                            Icons.add_photo_alternate_outlined,
+                            size: 20,
+                            color: AppColors.brandPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Tambah foto bukti',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Ketuk untuk memilih dari kamera atau galeri',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    )
                   : Stack(
                       fit: StackFit.expand,
                       children: [
                         Image.file(File(path), fit: BoxFit.cover),
                         Positioned(
-                          top: 6,
-                          right: 6,
+                          top: 8,
+                          right: 8,
                           child: GestureDetector(
                             onTap: controller.hapusFoto,
                             child: const CircleAvatar(
-                              radius: 12,
-                              backgroundColor: Colors.black54,
+                              radius: 14,
+                              backgroundColor: Color(0xB30F172A),
                               child: Icon(
                                 Icons.close,
-                                size: 14,
-                                color: Colors.white,
+                                size: 16,
+                                color: AppColors.brandOnPrimary,
                               ),
                             ),
                           ),
@@ -366,35 +423,74 @@ class PencatatanView extends GetView<PencatatanController> {
 
         CustomTextField(
           label: 'Lokasi Transaksi',
-          hintText: 'Lokasi Kejadian...',
+          hintText: 'Masukkan nama lokasi...',
           controller: controller.lokasiController,
+          textInputAction: TextInputAction.done,
         ),
         const SizedBox(height: 10),
         Container(
           width: double.infinity,
-          height: 135,
-          padding: const EdgeInsets.all(10),
+          height: 132,
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.border, width: 1),
+            color: AppColors.bgSectionBar,
+            border: Border.all(color: AppColors.borderDefault, width: 1),
             borderRadius: BorderRadius.circular(8),
           ),
-          alignment: Alignment.bottomRight,
-          child: OutlinedButton(
-            onPressed: controller.pilihLokasiDummy,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.textPrimary,
-              side: const BorderSide(color: AppColors.border, width: 1),
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              minimumSize: const Size(0, 32),
-            ),
-            child: Text(
-              'Pilih Lokasi...',
-              style: AppTextStyles.buttonSecondary.copyWith(fontSize: 12),
-            ),
+          child: Stack(
+            children: [
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 28,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pratinjau lokasi',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomRight,
+                child: OutlinedButton.icon(
+                  onPressed: controller.pilihLokasiDummy,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.bgSubtle,
+                    foregroundColor: AppColors.brandPrimary,
+                    side: const BorderSide(
+                      color: AppColors.borderAccent,
+                      width: 1,
+                    ),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    minimumSize: const Size(0, 32),
+                  ),
+                  icon: const Icon(Icons.my_location, size: 14),
+                  label: Text(
+                    'Pilih Lokasi...',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.brandPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 8),
       ],
     );
   }
@@ -402,9 +498,9 @@ class PencatatanView extends GetView<PencatatanController> {
   void _showPilihSumberFoto() {
     Get.bottomSheet(
       Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
         decoration: const BoxDecoration(
-          color: AppColors.sheetWhite,
+          color: AppColors.bgSurface,
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(16),
             topRight: Radius.circular(16),
@@ -414,21 +510,37 @@ class PencatatanView extends GetView<PencatatanController> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.borderInput,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
               ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                 leading: const Icon(
                   Icons.camera_alt_outlined,
-                  color: AppColors.textPrimary,
+                  color: AppColors.brandPrimary,
                 ),
                 title: Text('Kamera', style: AppTextStyles.input),
                 onTap: () {
-                  Get.back(); 
+                  Get.back();
                   controller.ambilFoto(ImageSource.camera);
                 },
               ),
+              const Divider(
+                height: 1,
+                thickness: 1,
+                color: AppColors.borderDefault,
+              ),
               ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                 leading: const Icon(
                   Icons.photo_library_outlined,
-                  color: AppColors.textPrimary,
+                  color: AppColors.brandPrimary,
                 ),
                 title: Text('Galeri', style: AppTextStyles.input),
                 onTap: () {
@@ -440,6 +552,43 @@ class PencatatanView extends GetView<PencatatanController> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+
+  const _SectionHeader({
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.48,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          subtitle,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+            color: AppColors.textMuted,
+          ),
+        ),
+      ],
     );
   }
 }
