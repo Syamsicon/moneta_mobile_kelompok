@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:moneta/network/api_exception.dart';
+import 'package:moneta/services/auth_service.dart';
+
 import '../widgets/app_snackbar.dart';
 import 'setelan_controller.dart';
 
@@ -9,6 +12,7 @@ class EditProfilController extends GetxController {
   final currentPasswordController = TextEditingController();
   final newPasswordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
+  final isLoading = false.obs;
 
   final obscureCurrentPassword = true.obs;
   final obscureNewPassword = true.obs;
@@ -21,9 +25,6 @@ class EditProfilController extends GetxController {
       final setelan = Get.find<SetelanController>();
       usernameController.text = setelan.userName.value;
       emailController.text = setelan.userEmail.value;
-    } else {
-      usernameController.text = 'TATANG SUTARMAN';
-      emailController.text = 'tatang.sutarman@moneta.id';
     }
   }
 
@@ -31,7 +32,7 @@ class EditProfilController extends GetxController {
   void toggleNewPassword() => obscureNewPassword.toggle();
   void toggleConfirmPassword() => obscureConfirmPassword.toggle();
 
-  void simpanPerubahan() {
+  Future<void> simpanPerubahan() async {
     final username = usernameController.text.trim();
     final email = emailController.text.trim();
     final currentPassword = currentPasswordController.text;
@@ -48,7 +49,8 @@ class EditProfilController extends GetxController {
       return;
     }
 
-    final isChangingPassword = currentPassword.isNotEmpty ||
+    final isChangingPassword =
+        currentPassword.isNotEmpty ||
         newPassword.isNotEmpty ||
         confirmPassword.isNotEmpty;
 
@@ -70,14 +72,26 @@ class EditProfilController extends GetxController {
       }
     }
 
-    if (Get.isRegistered<SetelanController>()) {
-      final setelan = Get.find<SetelanController>();
-      setelan.userName.value = username;
-      setelan.userEmail.value = email;
+    isLoading.value = true;
+    try {
+      final user = await Get.find<AuthService>().updateProfile(
+        username: username,
+        email: email,
+        currentPassword: isChangingPassword ? currentPassword : null,
+        newPassword: isChangingPassword ? newPassword : null,
+      );
+      if (Get.isRegistered<SetelanController>()) {
+        final setelan = Get.find<SetelanController>();
+        setelan.userName.value = user.username;
+        setelan.userEmail.value = user.email;
+      }
+      Get.back();
+      Get.snackbar('Berhasil', 'Perubahan profil telah disimpan');
+    } on ApiException catch (error) {
+      Get.snackbar('Gagal menyimpan', error.message);
+    } finally {
+      isLoading.value = false;
     }
-
-    Get.back();
-    AppSnackbar.success('Berhasil', 'Perubahan profil telah disimpan');
   }
 
   @override

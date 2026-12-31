@@ -7,7 +7,13 @@ class DashboardBinding extends Bindings {
   @override
   void dependencies() {
     if (!Get.isRegistered<TransactionService>()) {
-      Get.put<TransactionService>(TransactionService(), permanent: true);
+      Get.put<TransactionService>(
+        TransactionService(useDummyFallback: false),
+        permanent: true,
+      );
+    }
+    if (!Get.isRegistered<PlanningService>()) {
+      Get.put<PlanningService>(PlanningService(), permanent: true);
     }
     if (!Get.isRegistered<PlanningService>()) {
       Get.put<PlanningService>(PlanningService(), permanent: true);

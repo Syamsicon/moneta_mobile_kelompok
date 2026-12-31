@@ -50,6 +50,8 @@ class EditTransaksiController extends PencatatanController {
       merchantName: judul,
       date: formatIsoDate(selectedDate.value ?? DateTime.now()),
       location: lokasiController.text.trim(),
+      latitude: selectedLocationLatitude.value,
+      longitude: selectedLocationLongitude.value,
       amount: signedAmount,
       iconUrl: buktiPath.value,
       description: deskripsiController.text.trim(),

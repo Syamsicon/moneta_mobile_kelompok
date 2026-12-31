@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../models/kategori_catalog.dart';
 import '../models/kategori_model.dart';
 import '../models/transaction_model.dart';
@@ -19,7 +20,7 @@ class PencatatanController extends GetxController {
   final TransactionService? _injectedService;
 
   PencatatanController({TransactionService? service})
-      : _injectedService = service;
+    : _injectedService = service;
 
   @protected
   TransactionService get transactionService =>
@@ -35,6 +36,8 @@ class PencatatanController extends GetxController {
 
   final selectedDate = Rxn<DateTime>();
   final selectedKategori = Rxn<KategoriModel>();
+  final selectedLocationLatitude = RxnDouble();
+  final selectedLocationLongitude = RxnDouble();
   final isAdvancedOpen = false.obs;
   final buktiPath = RxnString();
   final isSaving = false.obs;
@@ -152,6 +155,8 @@ class PencatatanController extends GetxController {
     buktiPath.value = null;
   }
 
+<<<<<<< HEAD
+=======
   void pilihLokasiDummy() {
     if (lokasiController.text.trim().isEmpty) {
       lokasiController.text = 'Telkom University, Bandung';
@@ -162,6 +167,7 @@ class PencatatanController extends GetxController {
     );
   }
 
+>>>>>>> f68f083d6a2712c759dcd652f1529951c785c726
   @protected
   String formatIsoDate(DateTime date) {
     final year = date.year.toString().padLeft(4, '0');
@@ -197,6 +203,8 @@ class PencatatanController extends GetxController {
       merchantName: judul,
       date: formatIsoDate(selectedDate.value ?? DateTime.now()),
       location: lokasi,
+      latitude: selectedLocationLatitude.value,
+      longitude: selectedLocationLongitude.value,
       amount: -nominal,
       iconUrl: buktiPath.value,
       description: deskripsiController.text.trim(),

@@ -188,7 +188,7 @@ class PlanningService extends GetxService {
     try {
       final raw = await client.postData(
         endpoint,
-        body: planning.toJson(),
+        body: _writePayload(planning),
         requireAuth: requireAuth,
       );
       final created = parsePlanningItem(raw, fallback: planning);
@@ -251,7 +251,7 @@ class PlanningService extends GetxService {
     try {
       final raw = await client.putData(
         '$endpoint/${planning.id}',
-        body: planning.toJson(),
+        body: _writePayload(planning),
         requireAuth: requireAuth,
       );
       final updated = parsePlanningItem(raw, fallback: planning);
@@ -366,6 +366,14 @@ class PlanningService extends GetxService {
       return Map<String, dynamic>.from(raw);
     }
     return null;
+  }
+
+  Map<String, dynamic> _writePayload(PlanningModel planning) {
+    final payload = planning.toJson();
+    payload.remove('id');
+    payload.remove('user_id');
+    payload.remove('updated_at');
+    return payload;
   }
 
   /// Dummy fallback payloads shaped after ERD `budget_plans` & `allocation_items`.
