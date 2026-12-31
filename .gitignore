@@ -51,3 +51,4 @@ app.*.map.json
 # Agents
 .agents/
 AGENTS.md
+be.moneta/
