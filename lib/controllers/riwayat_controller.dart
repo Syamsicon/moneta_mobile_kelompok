@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/kategori_catalog.dart';
+import '../models/kategori_model.dart';
 import '../models/transaction_model.dart';
 import '../network/api_exception.dart';
 import '../services/transaction_service.dart';
@@ -35,6 +36,7 @@ class RiwayatController extends GetxController {
   final selectedNavIndex = 0.obs; // 0 = Riwayat, 1 = Dashboard, 2 = Alokasi
   final transactions = <TransactionModel>[].obs;
   final selectedDateRange = Rxn<DateTimeRange>();
+  final selectedTypeFilter = Rxn<KategoriType>();
   final isLoading = false.obs;
   final isUsingDummyData = false.obs;
   final errorMessage = RxnString();
@@ -104,18 +106,65 @@ class RiwayatController extends GetxController {
     }
   }
 
-  void setDateRange(DateTimeRange? range) {
+  void setDateRange(DateTimeRange? range, {bool fetchFromApi = false}) {
     selectedDateRange.value = range;
+    if (fetchFromApi) {
+      loadTransactions(query: activeDateQuery);
+    }
+  }
+
+  void clearDateRange({bool fetchFromApi = false}) {
+    setDateRange(null, fetchFromApi: fetchFromApi);
+  }
+
+  void setTypeFilter(KategoriType? type) {
+    selectedTypeFilter.value = type;
+  }
+
+  Map<String, dynamic>? get activeDateQuery {
+    final range = selectedDateRange.value;
+    if (range == null) return null;
+    String fmt(DateTime d) {
+      final y = d.year.toString().padLeft(4, '0');
+      final m = d.month.toString().padLeft(2, '0');
+      final day = d.day.toString().padLeft(2, '0');
+      return '$y-$m-$day';
+    }
+
+    final rawStart = _dateOnly(range.start);
+    final rawEnd = _dateOnly(range.end);
+    final start = rawStart.isAfter(rawEnd) ? rawEnd : rawStart;
+    final end = rawStart.isAfter(rawEnd) ? rawStart : rawEnd;
+    return {
+      'start_date': fmt(start),
+      'end_date': fmt(end),
+    };
+  }
+
+  DateTimeRange? get defaultPickerDateRange {
+    DateTime? earliest;
+    DateTime? latest;
+    for (final t in transactions) {
+      final dt = t.parsedDate;
+      if (dt == null) continue;
+      final d = _dateOnly(dt);
+      if (earliest == null || d.isBefore(earliest)) earliest = d;
+      if (latest == null || d.isAfter(latest)) latest = d;
+    }
+    if (earliest == null || latest == null) return null;
+    return DateTimeRange(start: earliest, end: latest);
   }
 
   DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  List<TransactionModel> get filteredTransactions {
+  List<TransactionModel> get _dateFilteredTransactions {
     final range = selectedDateRange.value;
     if (range == null) return transactions.toList();
 
-    final start = _dateOnly(range.start);
-    final end = _dateOnly(range.end);
+    final rawStart = _dateOnly(range.start);
+    final rawEnd = _dateOnly(range.end);
+    final start = rawStart.isAfter(rawEnd) ? rawEnd : rawStart;
+    final end = rawStart.isAfter(rawEnd) ? rawStart : rawEnd;
 
     return transactions.where((t) {
       final dt = t.parsedDate;
@@ -125,14 +174,22 @@ class RiwayatController extends GetxController {
     }).toList();
   }
 
+  List<TransactionModel> get filteredTransactions {
+    final byDate = _dateFilteredTransactions;
+    final typeFilter = selectedTypeFilter.value;
+    if (typeFilter == null) return byDate;
+    return byDate.where((t) => t.transactionType == typeFilter).toList();
+  }
+
   double get totalExpense {
-    return filteredTransactions
+    return _dateFilteredTransactions
         .where((t) => t.amount < 0)
         .fold(0.0, (sum, t) => sum + t.amount.abs());
   }
 
   List<ExpenseCategorySummary> get expenseDistribution {
-    final expenses = filteredTransactions.where((t) => t.amount < 0).toList();
+    final expenses =
+        _dateFilteredTransactions.where((t) => t.amount < 0).toList();
     if (expenses.isEmpty) return [];
 
     final grouped = <String, double>{};
@@ -210,13 +267,32 @@ class RiwayatController extends GetxController {
       'Des',
     ];
 
-    if (range.start.year == range.end.year &&
-        range.start.month == range.end.month) {
-      return months[range.start.month - 1];
+    final rawStart = _dateOnly(range.start);
+    final rawEnd = _dateOnly(range.end);
+    final start = rawStart.isAfter(rawEnd) ? rawEnd : rawStart;
+    final end = rawStart.isAfter(rawEnd) ? rawStart : rawEnd;
+
+    if (start == end) {
+      return '${start.day} ${shortMonths[start.month - 1]}';
     }
 
-    final startLabel = '${range.start.day} ${shortMonths[range.start.month - 1]}';
-    final endLabel = '${range.end.day} ${shortMonths[range.end.month - 1]}';
+    final lastDayOfMonth = DateTime(start.year, start.month + 1, 0).day;
+    if (start.year == end.year &&
+        start.month == end.month &&
+        start.day == 1 &&
+        end.day == lastDayOfMonth) {
+      return months[start.month - 1];
+    }
+
+    if (start.year != end.year) {
+      final startLabel =
+          '${start.day} ${shortMonths[start.month - 1]} ${start.year}';
+      final endLabel = '${end.day} ${shortMonths[end.month - 1]} ${end.year}';
+      return '$startLabel - $endLabel';
+    }
+
+    final startLabel = '${start.day} ${shortMonths[start.month - 1]}';
+    final endLabel = '${end.day} ${shortMonths[end.month - 1]}';
     return '$startLabel - $endLabel';
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../controllers/riwayat_controller.dart';
+import '../models/kategori_model.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -81,9 +82,20 @@ class RiwayatView extends GetView<RiwayatController> {
                       const SizedBox(height: 12),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: DateRangePickerScreen(
-                          onDateRangeSelected: controller.setDateRange,
+                        child: Obx(
+                          () => DateRangePickerScreen(
+                            selectedDateRange:
+                                controller.selectedDateRange.value,
+                            defaultInitialDateRange:
+                                controller.defaultPickerDateRange,
+                            onDateRangeSelected: controller.setDateRange,
+                          ),
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Obx(() => _buildTypeFilterChips()),
                       ),
                       const SizedBox(height: 14),
                       Padding(
@@ -163,6 +175,66 @@ class RiwayatView extends GetView<RiwayatController> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildTypeFilterChips() {
+    final activeType = controller.selectedTypeFilter.value;
+
+    Widget buildChip({
+      required String label,
+      required KategoriType? type,
+      Color activeBg = AppColors.bgSubtle,
+      Color activeBorder = AppColors.borderAccent,
+      Color activeText = AppColors.brandPrimary,
+    }) {
+      final isSelected = activeType == type;
+      return Expanded(
+        child: InkWell(
+          onTap: () => controller.setTypeFilter(type),
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+            decoration: BoxDecoration(
+              color: isSelected ? activeBg : AppColors.bgSurface,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: isSelected ? activeBorder : AppColors.borderDefault,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? activeText : AppColors.textMuted,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        buildChip(label: 'Semua', type: null),
+        const SizedBox(width: 8),
+        buildChip(
+          label: 'Pengeluaran',
+          type: KategoriType.expense,
+          activeBg: AppColors.expenseSubtle,
+          activeBorder: AppColors.expense,
+          activeText: AppColors.expense,
+        ),
+        const SizedBox(width: 8),
+        buildChip(
+          label: 'Pemasukan',
+          type: KategoriType.income,
+        ),
+      ],
     );
   }
 

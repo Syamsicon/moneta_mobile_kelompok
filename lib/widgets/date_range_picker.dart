@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../theme/app_text_styles.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
 
 class DateRangePickerScreen extends StatefulWidget {
-  final ValueChanged<DateTimeRange>? onDateRangeSelected;
+  final DateTimeRange? selectedDateRange;
+  final DateTimeRange? defaultInitialDateRange;
+  final ValueChanged<DateTimeRange?>? onDateRangeSelected;
 
   const DateRangePickerScreen({
     super.key,
+    this.selectedDateRange,
+    this.defaultInitialDateRange,
     this.onDateRangeSelected,
   });
 
@@ -16,61 +20,129 @@ class DateRangePickerScreen extends StatefulWidget {
 }
 
 class _DateRangePickerScreenState extends State<DateRangePickerScreen> {
-  DateTimeRange? _selectedDateRange;
+  DateTimeRange? _localDateRange;
 
-  // Function to trigger the Date Range Picker dialog
+  DateTimeRange? get _effectiveRange =>
+      widget.selectedDateRange ?? _localDateRange;
+
+  @override
+  void didUpdateWidget(covariant DateRangePickerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedDateRange != widget.selectedDateRange) {
+      _localDateRange = widget.selectedDateRange;
+    }
+  }
+
+  DateTimeRange _resolveInitialRange() {
+    if (_effectiveRange != null) return _effectiveRange!;
+    if (widget.defaultInitialDateRange != null) {
+      return widget.defaultInitialDateRange!;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return DateTimeRange(
+      start: today.subtract(const Duration(days: 6)),
+      end: today,
+    );
+  }
+
   Future<void> _showDateRangePicker(BuildContext context) async {
+    final firstDate = DateTime(2020);
+    final lastDate = DateTime(2030, 12, 31);
+    final rawInitial = _resolveInitialRange();
+    final clampedStart =
+        rawInitial.start.isBefore(firstDate) ? firstDate : rawInitial.start;
+    final clampedEnd =
+        rawInitial.end.isAfter(lastDate) ? lastDate : rawInitial.end;
+    final safeInitial = clampedStart.isAfter(clampedEnd)
+        ? DateTimeRange(start: clampedEnd, end: clampedEnd)
+        : DateTimeRange(start: clampedStart, end: clampedEnd);
+
     final DateTimeRange? picked = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(2023),
-      lastDate: DateTime(2030),
-      initialDateRange: _selectedDateRange ?? 
-          DateTimeRange(start: DateTime.now(), end: DateTime.now().add(const Duration(days: 7))),
-      helpText: 'SELECT DATE RANGE',
+      firstDate: firstDate,
+      lastDate: lastDate,
+      initialDateRange: safeInitial,
+      helpText: 'PILIH RENTANG TANGGAL',
     );
 
-    if (picked != null && picked != _selectedDateRange) {
+    if (picked != null && picked != _effectiveRange) {
       setState(() {
-        _selectedDateRange = picked;
+        _localDateRange = picked;
       });
       widget.onDateRangeSelected?.call(picked);
     }
   }
 
+  void _clearDateRange() {
+    setState(() {
+      _localDateRange = null;
+    });
+    widget.onDateRangeSelected?.call(null);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('MMM d, yyyy');
-    
-    // Format the display text according to your requirement
-    String dateDisplayString;
-    if (_selectedDateRange != null) {
-      final startFormatted = dateFormat.format(_selectedDateRange!.start);
-      final endFormatted = dateFormat.format(_selectedDateRange!.end);
-      dateDisplayString = '$startFormatted - $endFormatted';
+    final dateFormat = DateFormat('d MMM yyyy');
+    final activeRange = _effectiveRange;
+
+    final String dateDisplayString;
+    if (activeRange != null) {
+      final startFormatted = dateFormat.format(activeRange.start);
+      final endFormatted = dateFormat.format(activeRange.end);
+      dateDisplayString = startFormatted == endFormatted
+          ? startFormatted
+          : '$startFormatted - $endFormatted';
     } else {
-      dateDisplayString = 'Select date';
+      dateDisplayString = 'Semua tanggal';
     }
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Text(
-              'Range: ',
-              style: AppTextStyles.sectionTitle,
-            ),
-            Text(
-              dateDisplayString,
-              style: AppTextStyles.sectionTitle
-            ),
-          ],
+        Expanded(
+          child: Row(
+            children: [
+              Text(
+                'Rentang: ',
+                style: AppTextStyles.sectionTitle,
+              ),
+              Expanded(
+                child: Text(
+                  dateDisplayString,
+                  style: AppTextStyles.sectionTitle,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          ),
         ),
+        if (activeRange != null) ...[
+          const SizedBox(width: 6),
+          InkWell(
+            onTap: _clearDateRange,
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.borderDefault),
+                borderRadius: BorderRadius.circular(8),
+                color: AppColors.bgSurface,
+              ),
+              child: const Icon(
+                Icons.close,
+                size: 18,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(width: 8),
         InkWell(
           onTap: () => _showDateRangePicker(context),
           borderRadius: BorderRadius.circular(8),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               border: Border.all(color: AppColors.borderAccent),
               borderRadius: BorderRadius.circular(8),
