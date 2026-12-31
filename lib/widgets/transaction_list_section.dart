@@ -7,12 +7,14 @@ import 'transaction_item.dart';
 class TransactionListSection extends StatelessWidget {
   final List<TransactionModel> transaction;
   final VoidCallback? onViewAll;
+  final ValueChanged<TransactionModel>? onItemTap;
 
   const TransactionListSection({
     super.key,
     required this.transaction,
     this.onViewAll,
-    });
+    this.onItemTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +45,12 @@ class TransactionListSection extends StatelessWidget {
             ],
           ),
         ),
-        ...transaction.map((t) => TransactionItem(transaction: t)),
+        ...transaction.map(
+          (t) => TransactionItem(
+            transaction: t,
+            onTap: onItemTap == null ? null : () => onItemTap!(t),
+          ),
+        ),
       ],
     );
   }

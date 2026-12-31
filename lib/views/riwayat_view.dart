@@ -93,6 +93,37 @@ class RiwayatView extends GetView<RiwayatController> {
                       const SizedBox(height: 12),
                       Obx(() {
                         final items = controller.filteredTransactions;
+                        if (controller.isLoading.value && items.isEmpty) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 32),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        final error = controller.errorMessage.value;
+                        if (error != null && items.isEmpty) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 32,
+                            ),
+                            child: Center(
+                              child: Column(
+                                children: [
+                                  Text(
+                                    error,
+                                    style: AppTextStyles.merchantDetail,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextButton(
+                                    onPressed: controller.loadTransactions,
+                                    child: const Text('Coba Lagi'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
                         if (items.isEmpty) {
                           return Padding(
                             padding: const EdgeInsets.symmetric(

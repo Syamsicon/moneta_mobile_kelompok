@@ -38,10 +38,48 @@ class DashboardView extends GetView<DashboardController> {
               _SaldoCard(c: controller),
               _RencanaRealitaCard(c: controller),
               const SizedBox(height: 15),
-              Obx(() => TransactionListSection(
-                    transaction: controller.transactions.toList(),
-                    onViewAll: () => Get.offNamed(AppRoutes.riwayat),
-                  )),
+              Obx(() {
+                final items = controller.transactions.toList();
+                if (controller.isLoading.value && items.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final error = controller.errorMessage.value;
+                if (error != null && items.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 24,
+                    ),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          Text(
+                            error,
+                            style: const TextStyle(color: AppColors.textMuted),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: controller.loadTransactions,
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                return TransactionListSection(
+                  transaction: items,
+                  onViewAll: () => Get.offNamed(AppRoutes.riwayat),
+                  onItemTap: (t) => Get.toNamed(
+                    AppRoutes.editTransaksi,
+                    arguments: t,
+                  ),
+                );
+              }),
             ],
           ),
         ),
