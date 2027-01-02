@@ -33,6 +33,7 @@ class _FakeReceiptApiClient extends ApiClient {
   final List<_BinaryPutCall> binaryPutCalls = [];
   final List<Map<String, dynamic>> postCalls = [];
   final List<Map<String, dynamic>> putCalls = [];
+  final List<Map<String, dynamic>> deleteCalls = [];
 
   dynamic uploadUrlResponse = {
     'bucket': 'storage-moneta',
@@ -127,6 +128,20 @@ class _FakeReceiptApiClient extends ApiClient {
       return putResponseBuilder!(path, map);
     }
     return {'id': path.split('/').last, ...map};
+  }
+
+  @override
+  Future<dynamic> deleteData(
+    String path, {
+    Map<String, dynamic>? query,
+    bool requireAuth = false,
+  }) async {
+    deleteCalls.add({
+      'path': path,
+      'query': query,
+      'requireAuth': requireAuth,
+    });
+    return {'deleted': true};
   }
 }
 
@@ -807,6 +822,94 @@ void main() {
         (image.image as NetworkImage).url,
         'https://storage.example.com/object/sign/storage-moneta/$storagePath?token=read123',
       );
+    });
+
+    testWidgets(
+        'shows delete button in top AppBar only on edit mode and confirms before deleting',
+        (WidgetTester tester) async {
+      Get.put<PencatatanController>(
+        PencatatanController(service: TransactionService()),
+      );
+      await tester.pumpWidget(
+        const GetMaterialApp(
+          home: PencatatanView(),
+        ),
+      );
+      await tester.pump();
+      expect(find.byTooltip('Hapus transaksi'), findsNothing);
+
+      final api = _FakeReceiptApiClient();
+      final service = TransactionService(apiClient: api);
+      final existingTx = TransactionModel(
+        id: 'tx_del_1',
+        merchantName: 'Parkir Mall',
+        date: '2026-12-30',
+        location: 'Bandung',
+        amount: -10000,
+        kategoriId: 'transportasi',
+      );
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => Get.to(
+                  () => const PencatatanView(isEdit: true),
+                  arguments: existingTx,
+                  binding: BindingsBuilder(() {
+                    Get.put<EditTransaksiController>(
+                      EditTransaksiController(service: service),
+                    );
+                  }),
+                ),
+                child: const Text('Open Edit'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Edit'));
+      await tester.pumpAndSettle();
+
+      final deleteBtn = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('Hapus transaksi'),
+      );
+      expect(deleteBtn, findsOneWidget);
+
+      // Cancel keeps transaction intact.
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Hapus Transaksi'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Batal'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(api.deleteCalls, isEmpty);
+
+      // Confirm deletes transaction and returns to previous route.
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Hapus'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(api.deleteCalls.length, 1);
+      expect(api.deleteCalls.first['path'], '/transactions/tx_del_1');
+      expect(api.deleteCalls.first['requireAuth'], isTrue);
+      expect(find.text('Open Edit'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
     });
   });
 }

@@ -106,6 +106,59 @@ class PencatatanView extends GetView<PencatatanController> {
     );
   }
 
+  Future<void> _showDeleteTransactionDialog(BuildContext context) async {
+    final editController = controller as EditTransaksiController;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.bgSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Text(
+          'Hapus Transaksi',
+          style: GoogleFonts.inter(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus transaksi "${editController.transaksiLama.merchantName}"?',
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            color: AppColors.textMuted,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textMuted,
+            ),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.expense,
+              foregroundColor: AppColors.brandOnPrimary,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await editController.hapusTransaksi();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -132,6 +185,23 @@ class PencatatanView extends GetView<PencatatanController> {
             color: AppColors.textPrimary,
           ),
         ),
+        actions: isEdit
+            ? [
+                Obx(
+                  () => IconButton(
+                    tooltip: 'Hapus transaksi',
+                    onPressed: controller.isSaving.value
+                        ? null
+                        : () => _showDeleteTransactionDialog(context),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: AppColors.expense,
+                      size: 22,
+                    ),
+                  ),
+                ),
+              ]
+            : null,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Padding(
