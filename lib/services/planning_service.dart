@@ -47,6 +47,13 @@ class PlanningService extends GetxService {
     this.testFetcher,
   });
 
+  /// Membersihkan seluruh state in-memory agar tidak bocor lintas akun saat logout.
+  void resetState() {
+    plannings.clear();
+    activePlanningId.value = null;
+    _fallbackCache = null;
+  }
+
   List<PlanningModel> _ensureFallbackCache() {
     return _fallbackCache ??= getDummyPlannings();
   }
@@ -390,6 +397,10 @@ class PlanningService extends GetxService {
     return null;
   }
 
+  // Kontrak BE: ValidationPipe memakai `forbidNonWhitelisted: true`, sehingga
+  // field read-only (`id`, `user_id`, `updated_at`) wajib di-strip sebelum POST/PUT,
+  // dan seluruh payload/item (`name`, `allocation_items`, `category_id`, `base_amount`)
+  // wajib memakai konvensi `snake_case`.
   Map<String, dynamic> _writePayload(PlanningModel planning) {
     final payload = planning.toJson();
     payload.remove('id');

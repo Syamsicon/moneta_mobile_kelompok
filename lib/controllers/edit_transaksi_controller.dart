@@ -9,6 +9,12 @@ import 'dashboard_controller.dart';
 import 'pencatatan_controller.dart';
 import 'riwayat_controller.dart';
 
+/// Controller ubah/hapus transaksi.
+///
+/// Batas panjang karakter sesuai DTO BE (`CreateTransactionDto` & `LocationDto`):
+/// - `title <= 150`
+/// - `location.name <= 150` (dipotong otomatis agar tidak ditolak 400 Bad Request)
+/// - `description <= 1000`
 class EditTransaksiController extends PencatatanController {
   EditTransaksiController({super.service});
 
@@ -51,6 +57,7 @@ class EditTransaksiController extends PencatatanController {
     if (isSaving.value) return;
 
     final judul = judulController.text.trim();
+    final deskripsi = deskripsiController.text.trim();
     final nominal = double.tryParse(
           nominalController.text.replaceAll(RegExp(r'[^0-9]'), ''),
         ) ??
@@ -58,6 +65,22 @@ class EditTransaksiController extends PencatatanController {
 
     if (judul.isEmpty || nominal <= 0) {
       AppSnackbar.warning('Peringatan', 'Judul dan Nominal wajib diisi');
+      return;
+    }
+
+    if (judul.length > TransactionModel.maxTitleLength) {
+      AppSnackbar.warning(
+        'Peringatan',
+        'Judul transaksi maksimal ${TransactionModel.maxTitleLength} karakter',
+      );
+      return;
+    }
+
+    if (deskripsi.length > TransactionModel.maxDescriptionLength) {
+      AppSnackbar.warning(
+        'Peringatan',
+        'Deskripsi maksimal ${TransactionModel.maxDescriptionLength} karakter',
+      );
       return;
     }
 
@@ -69,12 +92,12 @@ class EditTransaksiController extends PencatatanController {
       id: transaksiLama.id,
       merchantName: judul,
       date: formatIsoDate(selectedDate.value ?? DateTime.now()),
-      location: lokasiController.text.trim(),
+      location: TransactionModel.clampLocationName(lokasiController.text),
       latitude: selectedLocationLatitude.value,
       longitude: selectedLocationLongitude.value,
       amount: signedAmount,
       iconUrl: buktiPath.value,
-      description: deskripsiController.text.trim(),
+      description: deskripsi,
       kategoriId: selectedKategori.value?.id ?? defaultCategoryId,
     );
 
@@ -84,13 +107,19 @@ class EditTransaksiController extends PencatatanController {
       final updated = await transactionService.updateTransaction(transaksiBaru);
 
       if (Get.isRegistered<RiwayatController>()) {
-        _ganti(Get.find<RiwayatController>().transactions, updated);
+        final riwayat = Get.find<RiwayatController>();
+        _ganti(riwayat.transactions, updated);
+        unawaited(riwayat.loadSummary());
       }
       if (Get.isRegistered<DashboardController>()) {
-        _ganti(Get.find<DashboardController>().transactions, updated);
+        final dashboard = Get.find<DashboardController>();
+        _ganti(dashboard.transactions, updated);
+        unawaited(dashboard.loadSummary());
       }
 
-      Get.back(result: updated);
+      if (Get.key.currentState != null) {
+        Get.back(result: updated);
+      }
       AppSnackbar.success(
         'Berhasil',
         'Transaksi "$judul" berhasil diperbarui',
@@ -117,17 +146,19 @@ class EditTransaksiController extends PencatatanController {
       await transactionService.deleteTransaction(transaksiLama.id);
 
       if (Get.isRegistered<RiwayatController>()) {
-        Get.find<RiwayatController>()
-            .transactions
-            .removeWhere((t) => t.id == transaksiLama.id);
+        final riwayat = Get.find<RiwayatController>();
+        riwayat.transactions.removeWhere((t) => t.id == transaksiLama.id);
+        unawaited(riwayat.loadSummary());
       }
       if (Get.isRegistered<DashboardController>()) {
-        Get.find<DashboardController>()
-            .transactions
-            .removeWhere((t) => t.id == transaksiLama.id);
+        final dashboard = Get.find<DashboardController>();
+        dashboard.transactions.removeWhere((t) => t.id == transaksiLama.id);
+        unawaited(dashboard.loadSummary());
       }
 
-      Get.back(result: true);
+      if (Get.key.currentState != null) {
+        Get.back(result: true);
+      }
       AppSnackbar.success(
         'Berhasil',
         'Transaksi "${transaksiLama.merchantName}" berhasil dihapus',

@@ -7,6 +7,8 @@ import 'network/api_config.dart';
 import 'routes/app_pages.dart';
 import 'routes/app_routes.dart';
 import 'services/auth_service.dart';
+import 'services/planning_service.dart';
+import 'services/transaction_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -18,10 +20,17 @@ Future<void> main() async {
     baseUrl: apiBaseUrl,
     tokenProvider: () => storage.read(key: 'auth_access_token'),
     tokenClearer: () async {
+      if (Get.isRegistered<AuthService>()) {
+        await Get.find<AuthService>().clearSession();
+        return;
+      }
       await storage.delete(key: 'auth_access_token');
       await storage.delete(key: 'auth_user');
-      if (Get.isRegistered<AuthService>()) {
-        Get.find<AuthService>().user.value = null;
+      if (Get.isRegistered<TransactionService>()) {
+        Get.find<TransactionService>().resetState();
+      }
+      if (Get.isRegistered<PlanningService>()) {
+        Get.find<PlanningService>().resetState();
       }
     },
   );

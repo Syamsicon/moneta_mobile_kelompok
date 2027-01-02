@@ -11,11 +11,16 @@ import '../network/api_exception.dart';
 import '../services/transaction_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/photo_compressor.dart';
-import '../utils/temp_photo_size_logger.dart';
 import '../widgets/app_snackbar.dart';
 import 'dashboard_controller.dart';
 import 'riwayat_controller.dart';
 
+/// Controller pencatatan transaksi baru.
+///
+/// Batas panjang karakter sesuai DTO BE (`CreateTransactionDto` & `LocationDto`):
+/// - `title <= 150`
+/// - `location.name <= 150` (dipotong otomatis jika melebihi, mis. hasil reverse geocode OSM)
+/// - `description <= 1000`
 class PencatatanController extends GetxController {
   final TransactionService? _injectedService;
 
@@ -145,23 +150,6 @@ class PencatatanController extends GetxController {
         buktiPath.value = compressedPath;
         buktiPreviewUrl.value = null;
         isLoadingBukti.value = false;
-        // TODO(temp): remove TempPhotoSizeLogger after checking photo sizes.
-        if (compressedPath != foto.path) {
-          unawaited(
-            TempPhotoSizeLogger.logPhotoSize(
-              foto.path,
-              source: 'image_picker_${source.name}_before',
-            ),
-          );
-        }
-        unawaited(
-          TempPhotoSizeLogger.logPhotoSize(
-            compressedPath,
-            source: compressedPath != foto.path
-                ? 'image_picker_${source.name}_compressed'
-                : 'image_picker_${source.name}',
-          ),
-        );
       }
     } catch (e) {
       AppSnackbar.error('Gagal', 'Gagal mengambil foto');
@@ -196,6 +184,7 @@ class PencatatanController extends GetxController {
     if (isSaving.value) return;
 
     final judul = judulController.text.trim();
+    final deskripsi = deskripsiController.text.trim();
     final nominalText =
         nominalController.text.replaceAll(RegExp(r'[^0-9]'), '');
     final nominal = double.tryParse(nominalText) ?? 0;
@@ -205,15 +194,30 @@ class PencatatanController extends GetxController {
       return;
     }
 
+    if (judul.length > TransactionModel.maxTitleLength) {
+      AppSnackbar.warning(
+        'Peringatan',
+        'Judul transaksi maksimal ${TransactionModel.maxTitleLength} karakter',
+      );
+      return;
+    }
+
+    if (deskripsi.length > TransactionModel.maxDescriptionLength) {
+      AppSnackbar.warning(
+        'Peringatan',
+        'Deskripsi maksimal ${TransactionModel.maxDescriptionLength} karakter',
+      );
+      return;
+    }
+
     if (nominal <= 0) {
       AppSnackbar.warning('Peringatan', 'Nominal Wajib Diisi');
       return;
     }
 
-    final lokasi = lokasiController.text.trim().isEmpty
-        ? (selectedKategori.value?.name ??
-            (isIncome ? 'Pemasukan' : 'Lokasi'))
-        : lokasiController.text.trim();
+    // Kosongkan lokasi saat user tidak mengisi agar payload mengirim `location: null`
+    // (konsisten dengan EditTransaksiController), dan potong nama lokasi <= 150 karakter.
+    final lokasi = TransactionModel.clampLocationName(lokasiController.text);
 
     final defaultCategoryId = isIncome
         ? KategoriCatalog.pemasukanLainnya.id
@@ -228,7 +232,7 @@ class PencatatanController extends GetxController {
       longitude: selectedLocationLongitude.value,
       amount: isIncome ? nominal : -nominal,
       iconUrl: buktiPath.value,
-      description: deskripsiController.text.trim(),
+      description: deskripsi,
       kategoriId: selectedKategori.value?.id ?? defaultCategoryId,
     );
 
@@ -238,17 +242,23 @@ class PencatatanController extends GetxController {
       final saved = await transactionService.createTransaction(transaksiBaru);
 
       if (Get.isRegistered<DashboardController>()) {
-        final list = Get.find<DashboardController>().transactions;
+        final dashboard = Get.find<DashboardController>();
+        final list = dashboard.transactions;
         list.removeWhere((t) => t.id == saved.id);
         list.insert(0, saved);
+        unawaited(dashboard.loadSummary());
       }
       if (Get.isRegistered<RiwayatController>()) {
-        final list = Get.find<RiwayatController>().transactions;
+        final riwayat = Get.find<RiwayatController>();
+        final list = riwayat.transactions;
         list.removeWhere((t) => t.id == saved.id);
         list.insert(0, saved);
+        unawaited(riwayat.loadSummary());
       }
 
-      Get.back(result: saved);
+      if (Get.key.currentState != null) {
+        Get.back(result: saved);
+      }
       AppSnackbar.success(
         'Berhasil',
         'Transaksi "$judul" berhasil disimpan',
