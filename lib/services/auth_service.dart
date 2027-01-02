@@ -5,7 +5,15 @@ import 'package:get/get.dart';
 import 'package:moneta/models/auth_user.dart';
 import 'package:moneta/network/api_client.dart';
 import 'package:moneta/network/api_exception.dart';
+import 'package:moneta/services/planning_service.dart';
+import 'package:moneta/services/transaction_service.dart';
 
+/// Service autentikasi yang berkomunikasi dengan modul `/auth` pada BE.
+///
+/// Catatan kontrak casing BE:
+/// - Endpoint `/auth/*` (dan `/storage/receipts/*`) memakai payload/respons `camelCase`
+///   (`accessToken`, `refreshToken`, `createdAt`, `updatedAt`).
+/// - Endpoint `/transactions*` dan `/budget-plans*` memakai `snake_case`.
 class AuthService extends GetxService {
   static const _accessTokenKey = 'auth_access_token';
   static const _userKey = 'auth_user';
@@ -108,6 +116,12 @@ class AuthService extends GetxService {
 
   Future<void> clearSession() async {
     user.value = null;
+    if (Get.isRegistered<TransactionService>()) {
+      Get.find<TransactionService>().resetState();
+    }
+    if (Get.isRegistered<PlanningService>()) {
+      Get.find<PlanningService>().resetState();
+    }
     await _storage.delete(key: _accessTokenKey);
     await _storage.delete(key: _userKey);
   }
