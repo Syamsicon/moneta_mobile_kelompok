@@ -13,7 +13,10 @@ class DashboardBinding extends Bindings {
       );
     }
     if (!Get.isRegistered<PlanningService>()) {
-      Get.put<PlanningService>(PlanningService(), permanent: true);
+      Get.put<PlanningService>(
+        PlanningService(useDummyFallback: false),
+        permanent: true,
+      );
     }
     Get.lazyPut<DashboardController>(
       () => DashboardController(

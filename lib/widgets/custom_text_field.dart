@@ -13,6 +13,7 @@ class CustomTextField extends StatelessWidget {
   final void Function(String)? onChanged;
   final TextInputAction textInputAction;
   final bool enabled;
+  final int? maxLength;
 
   const CustomTextField({
     super.key,
@@ -26,6 +27,7 @@ class CustomTextField extends StatelessWidget {
     this.onChanged,
     this.textInputAction = TextInputAction.next,
     this.enabled = true,
+    this.maxLength,
   });
 
   @override
@@ -48,11 +50,13 @@ class CustomTextField extends StatelessWidget {
           validator: validator,
           onChanged: onChanged,
           enabled: enabled,
+          maxLength: maxLength,
           style: AppTextStyles.input,
           decoration: InputDecoration(
             hintText: hintText,
             hintStyle: AppTextStyles.placeholder,
             suffixIcon: suffixIcon,
+            counterText: maxLength != null ? '' : null,
             filled: true,
             fillColor: AppColors.bgInput,
             contentPadding: const EdgeInsets.symmetric(
