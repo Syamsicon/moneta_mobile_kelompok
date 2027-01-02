@@ -9,8 +9,8 @@ class SetelanController extends GetxController {
   final userEmail = ''.obs;
 
   final modeOptions = const ['Terang', 'Gelap'];
-  final bahasaOptions = const ['Indonesia', 'English'];
-  final mataUangOptions = const ['IDR', 'USD'];
+  final bahasaOptions = const ['Indonesia'];
+  final mataUangOptions = const ['IDR'];
 
   final selectedMode = 'Terang'.obs;
   final selectedBahasa = 'Indonesia'.obs;
@@ -20,9 +20,11 @@ class SetelanController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    final user = Get.find<AuthService>().user.value;
-    userName.value = user?.username ?? '';
-    userEmail.value = user?.email ?? '';
+    if (Get.isRegistered<AuthService>()) {
+      final user = Get.find<AuthService>().user.value;
+      userName.value = user?.username ?? '';
+      userEmail.value = user?.email ?? '';
+    }
   }
 
   void setMode(String value) => selectedMode.value = value;
@@ -31,13 +33,9 @@ class SetelanController extends GetxController {
   void toggleNotifikasi() => isNotifikasiAktif.toggle();
 
   void onEditProfilTap() {
-    Get.toNamed(AppRoutes.editProfil);
-  }
-
-  void onEksporTransaksiTap() {
     AppSnackbar.info(
-      'Ekspor transaksi',
-      'Fitur ekspor transaksi segera hadir',
+      'Layanan tidak tersedia',
+      'Fitur edit profil saat ini belum tersedia',
     );
   }
 

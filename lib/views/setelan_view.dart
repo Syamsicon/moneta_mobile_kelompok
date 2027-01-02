@@ -100,6 +100,7 @@ class SetelanView extends GetView<SetelanController> {
           label: 'Edit profil',
           onTap: controller.onEditProfilTap,
           showDivider: false,
+          isDisabled: true,
         ),
       ],
     );
@@ -157,10 +158,6 @@ class SetelanView extends GetView<SetelanController> {
             value: controller.isNotifikasiAktif.value,
             onChanged: controller.toggleNotifikasi,
           ),
-        ),
-        _SettingsNavRow(
-          label: 'Ekspor transaksi',
-          onTap: controller.onEksporTransaksiTap,
         ),
       ],
     );
@@ -292,8 +289,10 @@ class _PreferenceDropdownRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
+    final validValue = options.contains(selectedValue) ? selectedValue : null;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -305,61 +304,47 @@ class _PreferenceDropdownRow extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
-          PopupMenuButton<String>(
-            onSelected: onSelected,
-            color: AppColors.bgSurface,
-            itemBuilder: (context) {
-              return options
-                  .map(
-                    (option) => PopupMenuItem<String>(
-                      value: option,
-                      child: Text(
-                        option,
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: option == selectedValue
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: option == selectedValue
-                              ? AppColors.brandPrimary
-                              : AppColors.textPrimary,
+          Container(
+            height: 36,
+            constraints: const BoxConstraints(minWidth: 124),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: AppColors.bgSurface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.borderInput,
+                width: 1,
+              ),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: validValue,
+                isDense: true,
+                borderRadius: BorderRadius.circular(12),
+                dropdownColor: AppColors.bgSurface,
+                icon: const Icon(
+                  Icons.keyboard_arrow_down,
+                  size: 18,
+                  color: AppColors.textPrimary,
+                ),
+                items: options
+                    .map(
+                      (option) => DropdownMenuItem<String>(
+                        value: option,
+                        child: Text(
+                          option,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
-                    ),
-                  )
-                  .toList();
-            },
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 100),
-              height: 30,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: AppColors.bgSubtle,
-                borderRadius: BorderRadius.circular(50),
-                border: Border.all(
-                  color: AppColors.borderAccent,
-                  width: 1,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    selectedValue,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.brandPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Icon(
-                    Icons.keyboard_arrow_down,
-                    size: 16,
-                    color: AppColors.brandPrimary,
-                  ),
-                ],
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) onSelected(value);
+                },
               ),
             ),
           ),
@@ -434,15 +419,22 @@ class _SettingsNavRow extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final bool showDivider;
+  final bool isDisabled;
 
   const _SettingsNavRow({
     required this.label,
     required this.onTap,
     this.showDivider = true,
+    this.isDisabled = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final textColor = isDisabled
+        ? AppColors.textMuted.withValues(alpha: 0.6)
+        : AppColors.textPrimary;
+    final iconColor = isDisabled ? AppColors.trackBar : AppColors.textMuted;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -459,14 +451,14 @@ class _SettingsNavRow extends StatelessWidget {
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary,
+                      color: textColor,
                     ),
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.chevron_right,
                   size: 20,
-                  color: AppColors.textMuted,
+                  color: iconColor,
                 ),
               ],
             ),

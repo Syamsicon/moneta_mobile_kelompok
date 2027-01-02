@@ -138,6 +138,26 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+String _trimDecimal(double value) {
+  final fixed = value.toStringAsFixed(1).replaceAll('.', ',');
+  return fixed.endsWith(',0') ? fixed.substring(0, fixed.length - 2) : fixed;
+}
+
+String _formatCompactRupiah(double amount) {
+  final abs = amount.abs();
+  final prefix = amount < 0 ? '-Rp ' : 'Rp ';
+  if (abs >= 1000000000) {
+    return '$prefix${_trimDecimal(abs / 1000000000)}M';
+  }
+  if (abs >= 1000000) {
+    return '$prefix${_trimDecimal(abs / 1000000)}jt';
+  }
+  if (abs >= 1000) {
+    return '$prefix${_trimDecimal(abs / 1000)}rb';
+  }
+  return '$prefix${abs.round()}';
+}
+
 class _RekomendasiCard extends StatelessWidget {
   const _RekomendasiCard({
     required this.rekomendasi,
@@ -155,13 +175,50 @@ class _RekomendasiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final entries = rekomendasi.daftarAlokasi.where((e) => e.amount > 0).toList()
       ..sort((a, b) => b.amount.compareTo(a.amount));
-    final warna = [for(final kategori in entries) kategori.color];
+    final warna = [for (final kategori in entries) kategori.color];
+    final totalText = _formatCompactRupiah(rekomendasi.total);
 
     return Container(
       color: AppColors.bgSurface,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  rekomendasi.nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.bgSubtle,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.borderAccent),
+                ),
+                child: Text(
+                  'Total $totalText',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.brandPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               _AlokasiPieChart(data: entries, colors: warna, size: 96),
@@ -173,14 +230,17 @@ class _RekomendasiCard extends StatelessWidget {
                       _LegendRow(
                         nama: entries[i].name,
                         warna: warna[i],
-                        persen: rekomendasi.persenDari(entries[i]),
+                        amount: entries[i].amount,
                       ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerRight,
             child: _PakaiButton(
@@ -195,11 +255,15 @@ class _RekomendasiCard extends StatelessWidget {
 }
 
 class _LegendRow extends StatelessWidget {
-  const _LegendRow({required this.nama, required this.warna, required this.persen});
+  const _LegendRow({
+    required this.nama,
+    required this.warna,
+    required this.amount,
+  });
 
   final String nama;
   final Color warna;
-  final double persen;
+  final double amount;
 
   @override
   Widget build(BuildContext context) {
@@ -220,11 +284,14 @@ class _LegendRow extends StatelessWidget {
           Expanded(
             child: Text(
               nama,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
           ),
+          const SizedBox(width: 8),
           Text(
-            '${persen.round()}%',
+            _formatCompactRupiah(amount),
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
