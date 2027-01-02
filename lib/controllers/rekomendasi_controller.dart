@@ -4,11 +4,24 @@ import 'package:moneta/controllers/alokasi_controller.dart';
 import 'package:moneta/models/alokasi_model.dart';
 import 'package:moneta/models/kategori_catalog.dart';
 import 'package:moneta/models/rekomendasi_model.dart';
+import 'package:moneta/services/transaction_service.dart';
 import 'package:moneta/theme/app_colors.dart';
 
 class RekomendasiController extends GetxController {
-  static const _pendapatan = 5000000;
-  static const _pengeluaran = 4200000;
+  /// Fallback wajar ketika user belum memiliki catatan pemasukan/pengeluaran.
+  static const int defaultPendapatan = 5000000;
+  static const int defaultPengeluaran = 4200000;
+
+  final TransactionService? _injectedTransactionService;
+
+  RekomendasiController({TransactionService? transactionService})
+    : _injectedTransactionService = transactionService;
+
+  TransactionService? get _transactionService =>
+      _injectedTransactionService ??
+      (Get.isRegistered<TransactionService>()
+          ? Get.find<TransactionService>()
+          : null);
 
   final _alokasi = Get.find<AlokasiController>();
 
@@ -24,17 +37,40 @@ class RekomendasiController extends GetxController {
     load();
   }
 
-  Future<void> load() async {
+  Future<void> load({Map<String, dynamic>? testSummaryPayload}) async {
     isLoading.value = true;
     errorMessage.value = null;
     try {
+      int pendapatan = defaultPendapatan;
+      int pengeluaran = defaultPengeluaran;
+
+      final service = _transactionService;
+      if (service != null) {
+        try {
+          final now = DateTime.now();
+          final summary = await service.fetchSummary(
+            startDate: DateTime(now.year, now.month, 1),
+            endDate: DateTime(now.year, now.month + 1, 0),
+            testPayload: testSummaryPayload,
+          );
+          if (summary.totalIncome > 0) {
+            pendapatan = summary.totalIncome.round();
+          }
+          if (summary.totalExpense > 0) {
+            pengeluaran = summary.totalExpense.round();
+          }
+        } catch (_) {
+          // Gunakan fallback default jika ringkasan transaksi belum tersedia.
+        }
+      }
+
       berdasarkanPendapatan.assignAll([
-        _dariPersen('50/30/20', _pendapatan, 50, 30, 20),
-        _dariPersen('60/30/10', _pendapatan, 60, 30, 10),
-        _dariPersen('70/20/10', _pendapatan, 70, 20, 10),
+        _dariPersen('50/30/20', pendapatan, 50, 30, 20),
+        _dariPersen('60/30/10', pendapatan, 60, 30, 10),
+        _dariPersen('70/20/10', pendapatan, 70, 20, 10),
       ]);
       berdasarkanPengeluaran.assignAll([
-        _dariPersen('Dari pola pengeluaranmu', _pengeluaran, 55, 25, 20),
+        _dariPersen('Dari pola pengeluaranmu', pengeluaran, 55, 25, 20),
       ]);
     } catch (_) {
       errorMessage.value = 'Gagal memuat rekomendasi';
@@ -53,7 +89,8 @@ class RekomendasiController extends GetxController {
           Get.back();
         }
       } else {
-        errorMessage.value = _alokasi.errorMessage.value ??
+        errorMessage.value =
+            _alokasi.errorMessage.value ??
             'Gagal menyimpan rekomendasi alokasi';
       }
     } finally {
@@ -66,66 +103,74 @@ class RekomendasiController extends GetxController {
 
     final ok = await Get.dialog<bool>(
       AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: .circular(8.0)
-        ),
+        shape: RoundedRectangleBorder(borderRadius: .circular(8.0)),
         backgroundColor: AppColors.background,
-        title: const Text('OverWrite', style: TextStyle(fontWeight: .w500),),
-        content: Text(
-          'Apakah anda yakin ingin mengganti keseluruhan alokasi anda?'
+        title: const Text('OverWrite', style: TextStyle(fontWeight: .w500)),
+        content: const Text(
+          'Apakah anda yakin ingin mengganti keseluruhan alokasi anda?',
         ),
         actions: [
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.error
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Get.back(result: false),
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.grey
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.grey),
             onPressed: () => Get.back(result: true),
             child: const Text('Ya, pakai'),
           ),
         ],
-      ));
+      ),
+    );
 
     if (ok != true) return;
 
     await pakai(rekomendasi);
   }
-
 }
 
-  RekomendasiModel _dariPersen(
-    String nama,
-    int total,
-    int kebutuhan,
-    int keinginan,
-    int tabungan,
-  ) {
-    int bagian(int persen) => total * persen ~/ 100;
-    final k = bagian(kebutuhan);
-    final w = bagian(keinginan);
-    final s = bagian(tabungan);
+/// Membagi 100% [total] basis dana ke kategori kebutuhan, keinginan, dan tabungan
+/// tanpa menyisakan dana tak teralokasi.
+RekomendasiModel _dariPersen(
+  String nama,
+  int total,
+  int kebutuhan,
+  int keinginan,
+  int tabungan,
+) {
+  final k = total * kebutuhan ~/ 100;
+  final w = total * keinginan ~/ 100;
+  final s = total - k - w;
 
-    final nominal = [
-      (KategoriCatalog.makanMinum, k * 40 ~/ 100),
-      (KategoriCatalog.tempatTinggal, k * 30 ~/ 100),
-      (KategoriCatalog.transportasi, k * 15 ~/ 100),
-      (KategoriCatalog.tagihan, k * 15 ~/ 100),
-      (KategoriCatalog.hiburan, w * 60 ~/ 100),
-      (KategoriCatalog.tabungan, s * 60 ~/ 100),
-    ];
+  final makanMinum = k * 40 ~/ 100;
+  final tempatTinggal = k * 30 ~/ 100;
+  final transportasi = k * 15 ~/ 100;
+  final tagihan = k - makanMinum - tempatTinggal - transportasi;
 
-    return RekomendasiModel(
-      nama: nama,
-      basis: total.toDouble(),
-      daftarAlokasi: [
-        for (final (kategori, nom) in nominal)
-          AlokasiModel(kategori: kategori, amount: nom.toDouble(), isSelected: true),
-      ],
-    );
-  }
+  final hiburan = w * 60 ~/ 100;
+  final lainnya = w - hiburan;
+
+  final nominal = [
+    (KategoriCatalog.makanMinum, makanMinum),
+    (KategoriCatalog.tempatTinggal, tempatTinggal),
+    (KategoriCatalog.transportasi, transportasi),
+    (KategoriCatalog.tagihan, tagihan),
+    (KategoriCatalog.hiburan, hiburan),
+    (KategoriCatalog.lainnya, lainnya),
+    (KategoriCatalog.tabungan, s),
+  ];
+
+  return RekomendasiModel(
+    nama: nama,
+    basis: total.toDouble(),
+    daftarAlokasi: [
+      for (final (kategori, nom) in nominal)
+        AlokasiModel(
+          kategori: kategori,
+          amount: nom.toDouble(),
+          isSelected: true,
+        ),
+    ],
+  );
+}

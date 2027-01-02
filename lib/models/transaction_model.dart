@@ -187,16 +187,28 @@ class TransactionModel {
     );
   }
 
+  static const int maxTitleLength = 150;
+  static const int maxLocationNameLength = 150;
+  static const int maxDescriptionLength = 1000;
+
+  /// Menormalisasi dan memotong teks nama lokasi agar tidak melebihi batas DTO BE (`<= 150`).
+  static String clampLocationName(String value) {
+    final trimmed = value.trim();
+    if (trimmed.length <= maxLocationNameLength) return trimmed;
+    return trimmed.substring(0, maxLocationNameLength).trimRight();
+  }
+
   Map<String, dynamic> toJson() {
     final positiveAmount = amount.abs();
     final rawReceipt = iconUrl?.trim();
     final normalizedReceiptUrl =
         rawReceipt == null || rawReceipt.isEmpty ? null : rawReceipt;
+    final normalizedLocation = clampLocationName(location);
     final locationPayload =
-        location.trim().isEmpty && latitude == null && longitude == null
+        normalizedLocation.isEmpty && latitude == null && longitude == null
             ? null
             : <String, dynamic>{
-                if (location.trim().isNotEmpty) 'name': location.trim(),
+                if (normalizedLocation.isNotEmpty) 'name': normalizedLocation,
                 if (latitude != null) 'lat': latitude,
                 if (longitude != null) 'lng': longitude,
               };

@@ -2,22 +2,26 @@ import 'dart:io';
 
 import 'package:get/get.dart';
 import 'package:moneta/models/transaction_model.dart';
+import 'package:moneta/models/transaction_summary_model.dart';
 import 'package:moneta/network/api_client.dart';
 import 'package:moneta/network/api_exception.dart';
 
 class TransactionFetchResult {
   final List<TransactionModel> transactions;
   final bool isFallbackDummy;
+  final bool hasMore;
 
   const TransactionFetchResult({
     required this.transactions,
     this.isFallbackDummy = false,
+    this.hasMore = false,
   });
 }
 
 class TransactionService extends GetxService {
   final ApiClient? apiClient;
   final String endpoint;
+  final String summaryEndpoint;
   final String receiptUploadEndpoint;
   final String receiptReadEndpoint;
   final bool requireAuth;
@@ -33,9 +37,13 @@ class TransactionService extends GetxService {
   /// Reactive list transaksi terakhir yang berhasil dimuat/diubah.
   final transactions = <TransactionModel>[].obs;
 
+  /// Ringkasan transaksi terakhir dari `GET /transactions/summary`.
+  final summary = Rxn<TransactionSummaryModel>();
+
   TransactionService({
     this.apiClient,
     this.endpoint = '/transactions',
+    this.summaryEndpoint = '/transactions/summary',
     this.receiptUploadEndpoint = '/storage/receipts/upload-url',
     this.receiptReadEndpoint = '/storage/receipts/read-url',
     this.requireAuth = true,
@@ -43,12 +51,32 @@ class TransactionService extends GetxService {
     this.testFetcher,
   });
 
+  /// Membersihkan seluruh state in-memory agar tidak bocor lintas akun saat logout.
+  void resetState() {
+    transactions.clear();
+    summary.value = null;
+    _fallbackCache = null;
+  }
+
   List<TransactionModel> _ensureFallbackCache() {
     return _fallbackCache ??= getDummyTransactions();
   }
 
-  void _syncTransactions(List<TransactionModel> items) {
-    transactions.assignAll(items);
+  void _syncTransactions(
+    List<TransactionModel> items, {
+    bool append = false,
+  }) {
+    if (!append) {
+      transactions.assignAll(items);
+      return;
+    }
+    final existingIds = transactions.map((t) => t.id).toSet();
+    for (final item in items) {
+      if (existingIds.add(item.id)) {
+        transactions.add(item);
+      }
+    }
+    transactions.refresh();
   }
 
   void _upsertInList(
@@ -77,37 +105,65 @@ class TransactionService extends GetxService {
   /// 2. [testFetcher] jika dikonfigurasi untuk pengujian,
   /// 3. [ApiClient] aktif jika sudah diinisialisasi,
   /// 4. Dummy data fallback selama backend belum siap (kecuali HTTP 401).
+  ///
+  /// Mendukung pagination (`limit`, `offset`, `append`) dengan query `snake_case`
+  /// sesuai DTO `QueryTransactionsDto` di BE.
   Future<TransactionFetchResult> fetchTransactions({
     Map<String, dynamic>? query,
+    int? limit,
+    int? offset,
+    bool append = false,
     List<dynamic>? testPayload,
   }) async {
+    final effectiveQuery = <String, dynamic>{
+      ...?query,
+      'limit': ?limit,
+      'offset': ?offset,
+    };
+    final effectiveLimit = limit ??
+        (effectiveQuery['limit'] is int
+            ? effectiveQuery['limit'] as int
+            : int.tryParse('${effectiveQuery['limit'] ?? ''}'));
+
+    bool resolveHasMore(int fetchedCount) =>
+        effectiveLimit != null && effectiveLimit > 0
+            ? fetchedCount >= effectiveLimit
+            : false;
+
     if (testPayload != null) {
       final parsed = parseTransactionList(testPayload);
-      _syncTransactions(parsed);
+      _syncTransactions(parsed, append: append);
       return TransactionFetchResult(
         transactions: parsed,
         isFallbackDummy: false,
+        hasMore: resolveHasMore(parsed.length),
       );
     }
 
     if (testFetcher != null) {
       final raw = await testFetcher!();
       final parsed = parseTransactionList(raw);
-      _syncTransactions(parsed);
+      _syncTransactions(parsed, append: append);
       return TransactionFetchResult(
         transactions: parsed,
         isFallbackDummy: false,
+        hasMore: resolveHasMore(parsed.length),
       );
     }
 
     final client = _client;
     if (client == null || !client.isInitialized) {
       if (useDummyFallback) {
-        final fallback = List<TransactionModel>.from(_ensureFallbackCache());
-        _syncTransactions(fallback);
+        final fallback = _sliceFallback(
+          _ensureFallbackCache(),
+          limit: effectiveLimit,
+          offset: offset,
+        );
+        _syncTransactions(fallback.items, append: append);
         return TransactionFetchResult(
-          transactions: fallback,
+          transactions: fallback.items,
           isFallbackDummy: true,
+          hasMore: fallback.hasMore,
         );
       }
       throw const ApiException('ApiClient belum diinisialisasi');
@@ -116,32 +172,203 @@ class TransactionService extends GetxService {
     try {
       final raw = await client.getData(
         endpoint,
-        query: query,
+        query: effectiveQuery.isEmpty ? null : effectiveQuery,
         requireAuth: requireAuth,
       );
       final parsed = parseTransactionList(raw);
-      _syncTransactions(parsed);
+      _syncTransactions(parsed, append: append);
       return TransactionFetchResult(
         transactions: parsed,
         isFallbackDummy: false,
+        hasMore: resolveHasMore(parsed.length),
       );
     } on ApiException catch (e) {
       if (e.isUnauthorized || !useDummyFallback) rethrow;
-      final fallback = List<TransactionModel>.from(_ensureFallbackCache());
-      _syncTransactions(fallback);
+      final fallback = _sliceFallback(
+        _ensureFallbackCache(),
+        limit: effectiveLimit,
+        offset: offset,
+      );
+      _syncTransactions(fallback.items, append: append);
       return TransactionFetchResult(
-        transactions: fallback,
+        transactions: fallback.items,
         isFallbackDummy: true,
+        hasMore: fallback.hasMore,
       );
     } catch (_) {
       if (!useDummyFallback) rethrow;
-      final fallback = List<TransactionModel>.from(_ensureFallbackCache());
-      _syncTransactions(fallback);
+      final fallback = _sliceFallback(
+        _ensureFallbackCache(),
+        limit: effectiveLimit,
+        offset: offset,
+      );
+      _syncTransactions(fallback.items, append: append);
       return TransactionFetchResult(
-        transactions: fallback,
+        transactions: fallback.items,
         isFallbackDummy: true,
+        hasMore: fallback.hasMore,
       );
     }
+  }
+
+  /// Mengambil ringkasan transaksi dari `GET /transactions/summary`.
+  ///
+  /// Query params wajib memakai `snake_case`: `start_date`, `end_date`, `budget_plan_id`.
+  Future<TransactionSummaryModel> fetchSummary({
+    DateTime? startDate,
+    DateTime? endDate,
+    String? budgetPlanId,
+    Map<String, dynamic>? testPayload,
+  }) async {
+    if (testPayload != null) {
+      final parsed = parseSummary(testPayload);
+      summary.value = parsed;
+      return parsed;
+    }
+
+    final query = <String, dynamic>{
+      if (startDate != null) 'start_date': _formatDateOnly(startDate),
+      if (endDate != null) 'end_date': _formatDateOnly(endDate),
+      if (budgetPlanId != null && budgetPlanId.trim().isNotEmpty)
+        'budget_plan_id': budgetPlanId.trim(),
+    };
+
+    final client = _client;
+    if (client == null || !client.isInitialized) {
+      if (useDummyFallback) {
+        final fallback = _buildLocalSummary(
+          _ensureFallbackCache(),
+          startDate: startDate,
+          endDate: endDate,
+        );
+        summary.value = fallback;
+        return fallback;
+      }
+      throw const ApiException('ApiClient belum diinisialisasi');
+    }
+
+    try {
+      final raw = await client.getData(
+        summaryEndpoint,
+        query: query.isEmpty ? null : query,
+        requireAuth: requireAuth,
+      );
+      final parsed = parseSummary(raw);
+      summary.value = parsed;
+      return parsed;
+    } on ApiException catch (e) {
+      if (e.isUnauthorized || !useDummyFallback) rethrow;
+      final fallback = _buildLocalSummary(
+        _ensureFallbackCache(),
+        startDate: startDate,
+        endDate: endDate,
+      );
+      summary.value = fallback;
+      return fallback;
+    } catch (_) {
+      if (!useDummyFallback) rethrow;
+      final fallback = _buildLocalSummary(
+        _ensureFallbackCache(),
+        startDate: startDate,
+        endDate: endDate,
+      );
+      summary.value = fallback;
+      return fallback;
+    }
+  }
+
+  TransactionSummaryModel parseSummary(dynamic raw) {
+    final map = _extractMap(raw);
+    if (map != null) {
+      return TransactionSummaryModel.fromJson(map);
+    }
+    throw const ApiException('Format respons ringkasan transaksi tidak valid');
+  }
+
+  ({List<TransactionModel> items, bool hasMore}) _sliceFallback(
+    List<TransactionModel> source, {
+    int? limit,
+    int? offset,
+  }) {
+    final start = (offset ?? 0).clamp(0, source.length);
+    if (limit == null || limit <= 0) {
+      return (
+        items: List<TransactionModel>.from(source.sublist(start)),
+        hasMore: false,
+      );
+    }
+    final end = (start + limit).clamp(0, source.length);
+    return (
+      items: List<TransactionModel>.from(source.sublist(start, end)),
+      hasMore: end < source.length,
+    );
+  }
+
+  String _formatDateOnly(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
+
+  TransactionSummaryModel _buildLocalSummary(
+    List<TransactionModel> source, {
+    DateTime? startDate,
+    DateTime? endDate,
+  }) {
+    final overallBalance = source.fold(0.0, (sum, t) => sum + t.amount);
+    final start = startDate == null
+        ? null
+        : DateTime(startDate.year, startDate.month, startDate.day);
+    final end = endDate == null
+        ? null
+        : DateTime(endDate.year, endDate.month, endDate.day);
+
+    final filtered = source.where((t) {
+      if (start == null && end == null) return true;
+      final dt = t.parsedDate;
+      if (dt == null) return false;
+      final dateOnly = DateTime(dt.year, dt.month, dt.day);
+      if (start != null && dateOnly.isBefore(start)) return false;
+      if (end != null && dateOnly.isAfter(end)) return false;
+      return true;
+    }).toList();
+
+    final totalIncome = filtered
+        .where((t) => t.amount > 0)
+        .fold(0.0, (sum, t) => sum + t.amount);
+    final totalExpense = filtered
+        .where((t) => t.amount < 0)
+        .fold(0.0, (sum, t) => sum + t.amount.abs());
+
+    final grouped = <String, double>{};
+    for (final t in filtered.where((t) => t.amount < 0)) {
+      grouped[t.kategoriId] = (grouped[t.kategoriId] ?? 0.0) + t.amount.abs();
+    }
+    final sorted = grouped.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final byCategory = totalExpense <= 0
+        ? const <ExpenseCategoryBreakdown>[]
+        : sorted
+            .map(
+              (entry) => ExpenseCategoryBreakdown(
+                categoryId: entry.key,
+                totalAmount: entry.value,
+                percentage: (entry.value / totalExpense) * 100,
+              ),
+            )
+            .toList();
+
+    return TransactionSummaryModel(
+      periodStartDate: start,
+      periodEndDate: end,
+      totalIncome: totalIncome,
+      totalExpense: totalExpense,
+      netBalance: totalIncome - totalExpense,
+      overallBalance: overallBalance,
+      expenseByCategory: byCategory,
+      budgetComparison: null,
+    );
   }
 
   /// Upload foto bukti transaksi ke object storage lewat alur signed URL:
@@ -471,12 +698,19 @@ class TransactionService extends GetxService {
     throw const ApiException('Format respons transaksi tidak valid');
   }
 
+  // Kontrak BE: ValidationPipe memakai `forbidNonWhitelisted: true`, sehingga
+  // field read-only/legacy (`id`, `user_id`, `created_at`, `updated_at`,
+  // `icon_url`, `merchant_name`, `kategoriId`, `date`) wajib di-strip dan
+  // payload/query wajib memakai konvensi `snake_case`.
   Map<String, dynamic> _writePayload(
     TransactionModel transaction, {
     bool stripLocalReceipt = false,
   }) {
     final payload = Map<String, dynamic>.from(transaction.toJson());
     payload.remove('id');
+    payload.remove('user_id');
+    payload.remove('created_at');
+    payload.remove('updated_at');
     payload.remove('icon_url');
     payload.remove('merchant_name');
     payload.remove('kategoriId');

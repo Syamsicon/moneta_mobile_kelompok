@@ -238,6 +238,7 @@ class PencatatanView extends GetView<PencatatanController> {
                       ? 'Contoh: Gaji bulanan'
                       : 'Contoh: Makan siang',
                   controller: controller.judulController,
+                  maxLength: TransactionModel.maxTitleLength,
                   textInputAction: TextInputAction.next,
                 ),
               ),
@@ -521,10 +522,12 @@ class PencatatanView extends GetView<PencatatanController> {
         TextField(
           controller: controller.deskripsiController,
           maxLines: 3,
+          maxLength: TransactionModel.maxDescriptionLength,
           style: AppTextStyles.input,
           decoration: InputDecoration(
             hintText: 'Tambahkan catatan transaksi...',
             hintStyle: AppTextStyles.placeholder,
+            counterText: '',
             filled: true,
             fillColor: AppColors.bgInput,
             contentPadding: const EdgeInsets.symmetric(
@@ -647,6 +650,7 @@ class PencatatanView extends GetView<PencatatanController> {
           label: 'Lokasi Transaksi',
           hintText: 'Masukkan nama lokasi...',
           controller: controller.lokasiController,
+          maxLength: TransactionModel.maxLocationNameLength,
           onChanged: (_) {
             controller.selectedLocationLatitude.value = null;
             controller.selectedLocationLongitude.value = null;
@@ -885,7 +889,9 @@ class _LocationPickerDialogState extends State<_LocationPickerDialog> {
     final point = suggestion.point;
     if (point == null) return;
 
-    final name = suggestion.address?.toString().trim() ?? '';
+    final name = TransactionModel.clampLocationName(
+      suggestion.address?.toString() ?? '',
+    );
     setState(() {
       _selectedPoint = LatLng(point.latitude, point.longitude);
       _selectedName = name.isEmpty ? null : name;
@@ -938,7 +944,7 @@ class _LocationPickerDialogState extends State<_LocationPickerDialog> {
     }
 
     if (!mounted) return;
-    final trimmedName = name?.trim() ?? '';
+    final trimmedName = TransactionModel.clampLocationName(name ?? '');
     Navigator.of(context).pop(
       _SelectedLocation(
         point: _selectedPoint,
