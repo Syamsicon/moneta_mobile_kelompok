@@ -39,6 +39,71 @@ class AlokasiView extends GetView<AlokasiController> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Obx(() {
+                        final error = controller.errorMessage.value;
+                        if (error == null || error.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.expenseSubtle,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.expense),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                size: 18,
+                                color: AppColors.expense,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  error,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.expense,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: controller.loadPlannings,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.expense,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  minimumSize: const Size(0, 28),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: const Text('Coba Lagi'),
+                              ),
+                              IconButton(
+                                onPressed: controller.clearError,
+                                icon: const Icon(
+                                  Icons.close,
+                                  size: 16,
+                                  color: AppColors.expense,
+                                ),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 28,
+                                  minHeight: 28,
+                                ),
+                                tooltip: 'Tutup pesan error',
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
                       const SizedBox(height: 8),
                       SizedBox(
                         height: 200,

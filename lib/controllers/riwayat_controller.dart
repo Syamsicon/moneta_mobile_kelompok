@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../models/kategori_catalog.dart';
 import '../models/kategori_model.dart';
 import '../models/transaction_model.dart';
+import '../models/transaction_summary_model.dart';
 import '../network/api_exception.dart';
 import '../services/transaction_service.dart';
 import '../widgets/app_snackbar.dart';
@@ -23,9 +26,15 @@ class ExpenseCategorySummary {
 }
 
 class RiwayatController extends GetxController {
-  final TransactionService? _injectedService;
+  static const int defaultPageSize = 50;
 
-  RiwayatController({TransactionService? service}) : _injectedService = service;
+  final TransactionService? _injectedService;
+  final int pageSize;
+
+  RiwayatController({
+    TransactionService? service,
+    this.pageSize = defaultPageSize,
+  }) : _injectedService = service;
 
   TransactionService get _service =>
       _injectedService ??
@@ -35,35 +44,50 @@ class RiwayatController extends GetxController {
 
   final selectedNavIndex = 0.obs; // 0 = Riwayat, 1 = Dashboard, 2 = Alokasi
   final transactions = <TransactionModel>[].obs;
+  final summary = Rxn<TransactionSummaryModel>();
   final selectedDateRange = Rxn<DateTimeRange>();
   final selectedTypeFilter = Rxn<KategoriType>();
   final isLoading = false.obs;
+  final isLoadingMore = false.obs;
+  final hasMore = false.obs;
   final isUsingDummyData = false.obs;
   final errorMessage = RxnString();
+
+  int _currentOffset = 0;
 
   @override
   void onInit() {
     super.onInit();
-    loadTransactions();
+    unawaited(loadTransactions());
+    unawaited(loadSummary());
   }
 
-  /// Memuat daftar transaksi melalui [TransactionService].
+  /// Memuat halaman pertama daftar transaksi melalui [TransactionService].
   Future<void> loadTransactions({
     Map<String, dynamic>? query,
     List<dynamic>? testPayload,
   }) async {
     isLoading.value = true;
     errorMessage.value = null;
+    _currentOffset = 0;
     try {
+      final effectiveQuery = query ?? activeDateQuery;
       final result = await _service.fetchTransactions(
-        query: query,
+        query: effectiveQuery,
+        limit: pageSize,
+        offset: 0,
+        append: false,
         testPayload: testPayload,
       );
       transactions.assignAll(result.transactions);
+      _currentOffset = result.transactions.length;
+      hasMore.value = result.hasMore;
       isUsingDummyData.value = result.isFallbackDummy;
     } on ApiException catch (e) {
       if (e.isUnauthorized) {
         transactions.clear();
+        summary.value = null;
+        hasMore.value = false;
         isUsingDummyData.value = false;
         errorMessage.value = 'Sesi berakhir, silakan login ulang';
       } else {
@@ -76,9 +100,65 @@ class RiwayatController extends GetxController {
     }
   }
 
+  /// Memuat halaman transaksi berikutnya menggunakan `limit` & `offset`.
+  Future<void> loadMoreTransactions() async {
+    if (isLoading.value || isLoadingMore.value || !hasMore.value) return;
+
+    isLoadingMore.value = true;
+    errorMessage.value = null;
+    try {
+      final result = await _service.fetchTransactions(
+        query: activeDateQuery,
+        limit: pageSize,
+        offset: _currentOffset,
+        append: true,
+      );
+      final existingIds = transactions.map((t) => t.id).toSet();
+      for (final tx in result.transactions) {
+        if (existingIds.add(tx.id)) {
+          transactions.add(tx);
+        }
+      }
+      _currentOffset += result.transactions.length;
+      hasMore.value = result.hasMore;
+      isUsingDummyData.value = result.isFallbackDummy;
+    } on ApiException catch (e) {
+      errorMessage.value = e.isUnauthorized
+          ? 'Sesi berakhir, silakan login ulang'
+          : e.message;
+    } catch (_) {
+      errorMessage.value = 'Gagal memuat transaksi lainnya';
+    } finally {
+      isLoadingMore.value = false;
+    }
+  }
+
+  /// Memuat ringkasan transaksi dari `GET /transactions/summary` sesuai rentang tanggal aktif.
+  Future<void> loadSummary({Map<String, dynamic>? testPayload}) async {
+    final range = _normalizedDateRange;
+    try {
+      final result = await _service.fetchSummary(
+        startDate: range?.start,
+        endDate: range?.end,
+        testPayload: testPayload,
+      );
+      summary.value = result;
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) {
+        summary.value = null;
+        errorMessage.value = 'Sesi berakhir, silakan login ulang';
+      }
+    } catch (_) {
+      // Biarkan fallback kalkulasi lokal jika summary gagal dimuat.
+    }
+  }
+
   /// Memuat daftar transaksi langsung dari payload JSON mentah (untuk pengujian).
   void loadFromPayload(List<dynamic> payload) {
+    summary.value = null;
     transactions.assignAll(_service.parseTransactionList(payload));
+    _currentOffset = transactions.length;
+    hasMore.value = false;
     isUsingDummyData.value = false;
     errorMessage.value = null;
   }
@@ -89,11 +169,13 @@ class RiwayatController extends GetxController {
     try {
       await _service.deleteTransaction(transactionId);
       transactions.removeWhere((t) => t.id == transactionId);
+      _currentOffset = transactions.length;
       if (Get.isRegistered<DashboardController>()) {
-        Get.find<DashboardController>()
-            .transactions
-            .removeWhere((t) => t.id == transactionId);
+        final dashboard = Get.find<DashboardController>();
+        dashboard.transactions.removeWhere((t) => t.id == transactionId);
+        unawaited(dashboard.loadSummary());
       }
+      unawaited(loadSummary());
       return true;
     } on ApiException catch (e) {
       errorMessage.value = e.isUnauthorized
@@ -109,7 +191,8 @@ class RiwayatController extends GetxController {
   void setDateRange(DateTimeRange? range, {bool fetchFromApi = false}) {
     selectedDateRange.value = range;
     if (fetchFromApi) {
-      loadTransactions(query: activeDateQuery);
+      unawaited(loadTransactions(query: activeDateQuery));
+      unawaited(loadSummary());
     }
   }
 
@@ -121,8 +204,18 @@ class RiwayatController extends GetxController {
     selectedTypeFilter.value = type;
   }
 
-  Map<String, dynamic>? get activeDateQuery {
+  DateTimeRange? get _normalizedDateRange {
     final range = selectedDateRange.value;
+    if (range == null) return null;
+    final rawStart = _dateOnly(range.start);
+    final rawEnd = _dateOnly(range.end);
+    final start = rawStart.isAfter(rawEnd) ? rawEnd : rawStart;
+    final end = rawStart.isAfter(rawEnd) ? rawStart : rawEnd;
+    return DateTimeRange(start: start, end: end);
+  }
+
+  Map<String, dynamic>? get activeDateQuery {
+    final range = _normalizedDateRange;
     if (range == null) return null;
     String fmt(DateTime d) {
       final y = d.year.toString().padLeft(4, '0');
@@ -131,14 +224,7 @@ class RiwayatController extends GetxController {
       return '$y-$m-$day';
     }
 
-    final rawStart = _dateOnly(range.start);
-    final rawEnd = _dateOnly(range.end);
-    final start = rawStart.isAfter(rawEnd) ? rawEnd : rawStart;
-    final end = rawStart.isAfter(rawEnd) ? rawStart : rawEnd;
-    return {
-      'start_date': fmt(start),
-      'end_date': fmt(end),
-    };
+    return {'start_date': fmt(range.start), 'end_date': fmt(range.end)};
   }
 
   DateTimeRange? get defaultPickerDateRange {
@@ -158,19 +244,14 @@ class RiwayatController extends GetxController {
   DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   List<TransactionModel> get _dateFilteredTransactions {
-    final range = selectedDateRange.value;
+    final range = _normalizedDateRange;
     if (range == null) return transactions.toList();
-
-    final rawStart = _dateOnly(range.start);
-    final rawEnd = _dateOnly(range.end);
-    final start = rawStart.isAfter(rawEnd) ? rawEnd : rawStart;
-    final end = rawStart.isAfter(rawEnd) ? rawStart : rawEnd;
 
     return transactions.where((t) {
       final dt = t.parsedDate;
       if (dt == null) return false;
       final d = _dateOnly(dt);
-      return !d.isBefore(start) && !d.isAfter(end);
+      return !d.isBefore(range.start) && !d.isAfter(range.end);
     }).toList();
   }
 
@@ -182,14 +263,25 @@ class RiwayatController extends GetxController {
   }
 
   double get totalExpense {
+    final serverSummary = summary.value;
+    if (serverSummary != null) return serverSummary.totalExpense;
     return _dateFilteredTransactions
         .where((t) => t.amount < 0)
         .fold(0.0, (sum, t) => sum + t.amount.abs());
   }
 
   List<ExpenseCategorySummary> get expenseDistribution {
-    final expenses =
-        _dateFilteredTransactions.where((t) => t.amount < 0).toList();
+    final serverSummary = summary.value;
+    if (serverSummary != null) {
+      return _buildDistributionFromBreakdown(
+        serverSummary.expenseByCategory,
+        totalOverride: serverSummary.totalExpense,
+      );
+    }
+
+    final expenses = _dateFilteredTransactions
+        .where((t) => t.amount < 0)
+        .toList();
     if (expenses.isEmpty) return [];
 
     final grouped = <String, double>{};
@@ -198,8 +290,30 @@ class RiwayatController extends GetxController {
       grouped[kategori.id] = (grouped[kategori.id] ?? 0) + t.amount.abs();
     }
 
-    final total = grouped.values.fold(0.0, (sum, v) => sum + v);
-    if (total <= 0) return [];
+    return _buildDistributionFromMap(grouped);
+  }
+
+  List<ExpenseCategorySummary> _buildDistributionFromBreakdown(
+    List<ExpenseCategoryBreakdown> items, {
+    required double totalOverride,
+  }) {
+    if (items.isEmpty || totalOverride <= 0) return [];
+    final grouped = <String, double>{};
+    for (final item in items) {
+      if (item.totalAmount <= 0) continue;
+      final kategori = KategoriCatalog.byId(item.categoryId);
+      grouped[kategori.id] = (grouped[kategori.id] ?? 0) + item.totalAmount;
+    }
+    return _buildDistributionFromMap(grouped, totalOverride: totalOverride);
+  }
+
+  List<ExpenseCategorySummary> _buildDistributionFromMap(
+    Map<String, double> grouped, {
+    double? totalOverride,
+  }) {
+    final double total =
+        totalOverride ?? grouped.values.fold<double>(0.0, (sum, v) => sum + v);
+    if (total <= 0 || grouped.isEmpty) return [];
 
     final sorted = grouped.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
@@ -235,7 +349,7 @@ class RiwayatController extends GetxController {
   }
 
   String get rangeBadgeLabel {
-    final range = selectedDateRange.value;
+    final range = _normalizedDateRange;
     if (range == null) return 'Semua';
 
     const months = [
@@ -267,10 +381,8 @@ class RiwayatController extends GetxController {
       'Des',
     ];
 
-    final rawStart = _dateOnly(range.start);
-    final rawEnd = _dateOnly(range.end);
-    final start = rawStart.isAfter(rawEnd) ? rawEnd : rawStart;
-    final end = rawStart.isAfter(rawEnd) ? rawStart : rawEnd;
+    final start = range.start;
+    final end = range.end;
 
     if (start == end) {
       return '${start.day} ${shortMonths[start.month - 1]}';

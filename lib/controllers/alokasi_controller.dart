@@ -6,6 +6,7 @@ import 'package:moneta/models/planning_model.dart';
 import 'package:moneta/models/rekomendasi_model.dart';
 import 'package:moneta/network/api_exception.dart';
 import 'package:moneta/services/planning_service.dart';
+import 'package:moneta/widgets/app_snackbar.dart';
 
 class AlokasiController extends GetxController {
   final PlanningService? _injectedService;
@@ -69,12 +70,12 @@ class AlokasiController extends GetxController {
         planningList.clear();
         selectedPlanningId.value = null;
         isUsingDummyData.value = false;
-        errorMessage.value = 'Sesi berakhir, silakan login ulang';
+        _setError('Sesi berakhir, silakan login ulang');
       } else {
-        errorMessage.value = e.message;
+        _setError(e.message);
       }
     } catch (_) {
-      errorMessage.value = 'Gagal memuat perencanaan alokasi';
+      _setError('Gagal memuat perencanaan alokasi');
     } finally {
       isLoading.value = false;
     }
@@ -134,12 +135,12 @@ class AlokasiController extends GetxController {
       }
       return true;
     } on ApiException catch (e) {
-      errorMessage.value = e.isUnauthorized
-          ? 'Sesi berakhir, silakan login ulang'
-          : e.message;
+      _setError(
+        e.isUnauthorized ? 'Sesi berakhir, silakan login ulang' : e.message,
+      );
       return false;
     } catch (_) {
-      errorMessage.value = 'Gagal menyimpan perencanaan alokasi';
+      _setError('Gagal menyimpan perencanaan alokasi');
       return false;
     } finally {
       isSaving.value = false;
@@ -195,12 +196,12 @@ class AlokasiController extends GetxController {
       _syncServiceState();
       return created;
     } on ApiException catch (e) {
-      errorMessage.value = e.isUnauthorized
-          ? 'Sesi berakhir, silakan login ulang'
-          : e.message;
+      _setError(
+        e.isUnauthorized ? 'Sesi berakhir, silakan login ulang' : e.message,
+      );
       return null;
     } catch (_) {
-      errorMessage.value = 'Gagal membuat perencanaan alokasi';
+      _setError('Gagal membuat perencanaan alokasi');
       return null;
     } finally {
       isSaving.value = false;
@@ -244,12 +245,12 @@ class AlokasiController extends GetxController {
       }
       return true;
     } on ApiException catch (e) {
-      errorMessage.value = e.isUnauthorized
-          ? 'Sesi berakhir, silakan login ulang'
-          : e.message;
+      _setError(
+        e.isUnauthorized ? 'Sesi berakhir, silakan login ulang' : e.message,
+      );
       return false;
     } catch (_) {
-      errorMessage.value = 'Gagal mengubah nama perencanaan alokasi';
+      _setError('Gagal mengubah nama perencanaan alokasi');
       return false;
     } finally {
       isSaving.value = false;
@@ -273,12 +274,12 @@ class AlokasiController extends GetxController {
       _syncServiceState();
       return true;
     } on ApiException catch (e) {
-      errorMessage.value = e.isUnauthorized
-          ? 'Sesi berakhir, silakan login ulang'
-          : e.message;
+      _setError(
+        e.isUnauthorized ? 'Sesi berakhir, silakan login ulang' : e.message,
+      );
       return false;
     } catch (_) {
-      errorMessage.value = 'Gagal menghapus perencanaan alokasi';
+      _setError('Gagal menghapus perencanaan alokasi');
       return false;
     } finally {
       isSaving.value = false;
@@ -423,6 +424,22 @@ class AlokasiController extends GetxController {
       activeId: selectedPlanningId.value,
       updateFallbackCache: isUsingDummyData.value,
     );
+  }
+
+  void _setError(String message) {
+    errorMessage.value = message;
+    if (Get.testMode) return;
+    try {
+      if (Get.overlayContext != null) {
+        AppSnackbar.error('Gagal', message);
+      }
+    } catch (_) {
+      // Abaikan jika WidgetsBinding / overlay belum terinisialisasi.
+    }
+  }
+
+  void clearError() {
+    errorMessage.value = null;
   }
 
   AlokasiModel? _find(String id) =>

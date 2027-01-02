@@ -88,7 +88,11 @@ class RiwayatView extends GetView<RiwayatController> {
                                 controller.selectedDateRange.value,
                             defaultInitialDateRange:
                                 controller.defaultPickerDateRange,
-                            onDateRangeSelected: controller.setDateRange,
+                            onDateRangeSelected: (range) =>
+                                controller.setDateRange(
+                                  range,
+                                  fetchFromApi: true,
+                                ),
                           ),
                         ),
                       ),
@@ -153,18 +157,53 @@ class RiwayatView extends GetView<RiwayatController> {
                         }
 
                         return Column(
-                          children: items
-                              .map(
-                                (t) => TransactionItem(
-                                  transaction: t,
-                                  // Pencet baris -> masuk halaman Edit
-                                  onTap: () => Get.toNamed(
-                                    AppRoutes.editTransaksi,
-                                    arguments: t,
-                                  ),
+                          children: [
+                            ...items.map(
+                              (t) => TransactionItem(
+                                transaction: t,
+                                // Pencet baris -> masuk halaman Edit
+                                onTap: () => Get.toNamed(
+                                  AppRoutes.editTransaksi,
+                                  arguments: t,
                                 ),
-                              )
-                              .toList(),
+                              ),
+                            ),
+                            if (controller.hasMore.value)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                                child: controller.isLoadingMore.value
+                                    ? const Center(
+                                        child: SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: AppColors.brandPrimary,
+                                          ),
+                                        ),
+                                      )
+                                    : OutlinedButton(
+                                        onPressed:
+                                            controller.loadMoreTransactions,
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor:
+                                              AppColors.brandPrimary,
+                                          side: const BorderSide(
+                                            color: AppColors.borderAccent,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                        ),
+                                        child: const Text('Muat Lebih Banyak'),
+                                      ),
+                              ),
+                          ],
                         );
                       }),
                     ],
