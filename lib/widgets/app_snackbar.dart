@@ -12,6 +12,12 @@ class AppSnackbar {
     required String message,
     AppSnackbarStatus status = AppSnackbarStatus.info,
   }) {
+    try {
+      if (Get.overlayContext == null) return;
+    } catch (_) {
+      return;
+    }
+
     final (Color bgColor, Color fgColor, IconData icon) = switch (status) {
       AppSnackbarStatus.success => (
         AppColors.brandPrimary,

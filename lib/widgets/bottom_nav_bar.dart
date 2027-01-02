@@ -15,6 +15,7 @@ class MonetaBottomNav extends StatelessWidget {
 
     if (route == AppRoutes.setelan) {
       Get.toNamed(route);
+      return;
     }
 
     if (currentIndex == 3 && Get.previousRoute == route) {

@@ -6,6 +6,14 @@ import 'package:moneta/routes/app_routes.dart';
 
 import 'api_exception.dart';
 
+/// HTTP client berbasis GetConnect untuk komunikasi ke backend `be.moneta`.
+///
+/// Catatan kontrak casing BE:
+/// - Modul `auth` (`/auth/*`) dan `storage` (`/storage/receipts/*`) memakai `camelCase`
+///   (contoh: `accessToken`, `refreshToken`, `mimeType`, `fileName`, `signedUrl`).
+/// - Modul `transactions` (`/transactions*`) dan `allocations` (`/budget-plans*`)
+///   memakai `snake_case` (contoh: `category_id`, `transaction_date`, `start_date`,
+///   `end_date`, `budget_plan_id`, `allocation_items`, `base_amount`).
 class ApiClient extends GetxService {
   GetConnect? _http;
   bool _isHandlingUnauthorized = false;
