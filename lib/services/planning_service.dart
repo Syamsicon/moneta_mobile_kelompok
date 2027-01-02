@@ -240,7 +240,7 @@ class PlanningService extends GetxService {
         _upsertInList(cache, normalized.copyWith());
         syncLocalState(
           _clonePlannings(cache),
-          activeId: normalized.id,
+          activeId: activePlanningId.value ?? normalized.id,
           updateFallbackCache: true,
         );
         return normalized;
@@ -265,7 +265,7 @@ class PlanningService extends GetxService {
       _upsertInList(cache, normalized.copyWith());
       syncLocalState(
         _clonePlannings(cache),
-        activeId: normalized.id,
+        activeId: activePlanningId.value ?? normalized.id,
         updateFallbackCache: true,
       );
       return normalized;
@@ -276,7 +276,7 @@ class PlanningService extends GetxService {
       _upsertInList(cache, normalized.copyWith());
       syncLocalState(
         _clonePlannings(cache),
-        activeId: normalized.id,
+        activeId: activePlanningId.value ?? normalized.id,
         updateFallbackCache: true,
       );
       return normalized;
@@ -344,7 +344,29 @@ class PlanningService extends GetxService {
   }) {
     final map = _extractMap(raw);
     if (map != null) {
-      return PlanningModel.fromJson(map).withFullCatalog();
+      final hasId = map['id'] != null && map['id'].toString().isNotEmpty;
+      final rawName = map['name'] ?? map['title'];
+      final hasName = rawName != null && rawName.toString().isNotEmpty;
+      final hasAllocations =
+          map.containsKey('allocation_items') || map.containsKey('allocations');
+
+      if (!hasId && !hasName && !hasAllocations && fallback != null) {
+        return fallback.withFullCatalog();
+      }
+
+      final parsed = PlanningModel.fromJson(map);
+      if (fallback == null) return parsed.withFullCatalog();
+
+      return parsed
+          .copyWith(
+            id: parsed.id.isNotEmpty ? parsed.id : fallback.id,
+            userId: parsed.userId ?? fallback.userId,
+            title: parsed.title.isNotEmpty ? parsed.title : fallback.title,
+            allocations: hasAllocations
+                ? parsed.allocations
+                : [for (final a in fallback.allocations) a.copyWith()],
+          )
+          .withFullCatalog();
     }
     if (fallback != null) return fallback.withFullCatalog();
     throw const ApiException('Format respons perencanaan tidak valid');

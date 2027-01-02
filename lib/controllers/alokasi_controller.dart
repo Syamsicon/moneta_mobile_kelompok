@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:moneta/models/alokasi_model.dart';
 import 'package:moneta/models/planning_model.dart';
@@ -7,8 +9,12 @@ import 'package:moneta/services/planning_service.dart';
 
 class AlokasiController extends GetxController {
   final PlanningService? _injectedService;
+  final Duration saveDebounceDuration;
 
-  AlokasiController({PlanningService? service}) : _injectedService = service;
+  AlokasiController({
+    PlanningService? service,
+    this.saveDebounceDuration = const Duration(milliseconds: 500),
+  }) : _injectedService = service;
 
   PlanningService get _service =>
       _injectedService ??
@@ -27,6 +33,10 @@ class AlokasiController extends GetxController {
   final errorMessage = RxnString();
 
   final monthlyIncome = 0.0.obs;
+
+  final Map<String, int> _editRevisions = {};
+  Timer? _saveDebounceTimer;
+  String? _pendingSavePlanningId;
 
   PlanningModel? get activePlanning =>
       planningList.firstWhereOrNull((p) => p.id == selectedPlanningId.value);
@@ -81,20 +91,46 @@ class AlokasiController extends GetxController {
   Future<bool> saveActivePlanning({Map<String, dynamic>? testPayload}) async {
     final current = activePlanning;
     if (current == null) return false;
+    return savePlanning(
+      current.id,
+      testPayload: testPayload,
+      bumpApplyVersion: true,
+    );
+  }
+
+  /// Persists a specific planning snapshot via [PlanningService] while
+  /// guarding against stale in-flight responses overwriting newer local edits.
+  Future<bool> savePlanning(
+    String planningId, {
+    Map<String, dynamic>? testPayload,
+    bool bumpApplyVersion = false,
+  }) async {
+    _cancelPendingSaveFor(planningId);
+    final current = planningList.firstWhereOrNull((p) => p.id == planningId);
+    if (current == null) return false;
+
+    final snapshot = current.copyWith();
+    final revision = _editRevisions[planningId] ?? 0;
 
     isSaving.value = true;
     errorMessage.value = null;
     try {
       final updated = await _service.updatePlanning(
-        current,
+        snapshot,
         testPayload: testPayload,
       );
-      final idx = planningList.indexWhere((p) => p.id == current.id);
-      if (idx != -1) {
+      final idx = planningList.indexWhere((p) => p.id == planningId);
+      final hasNewerLocalEdit = (_editRevisions[planningId] ?? 0) != revision;
+      if (idx != -1 && !hasNewerLocalEdit) {
         planningList[idx] = updated;
-        selectedPlanningId.value = updated.id;
+        if (selectedPlanningId.value == planningId) {
+          selectedPlanningId.value = updated.id;
+        }
         planningList.refresh();
-        applyVersion.value++;
+        if (bumpApplyVersion) {
+          applyVersion.value++;
+        }
+        _syncServiceState();
       }
       return true;
     } on ApiException catch (e) {
@@ -108,6 +144,16 @@ class AlokasiController extends GetxController {
     } finally {
       isSaving.value = false;
     }
+  }
+
+  /// Immediately persists any debounced edit still waiting to be saved.
+  Future<bool> flushPendingSave() {
+    _saveDebounceTimer?.cancel();
+    _saveDebounceTimer = null;
+    final targetId = _pendingSavePlanningId;
+    _pendingSavePlanningId = null;
+    if (targetId == null) return Future<bool>.value(true);
+    return savePlanning(targetId);
   }
 
   /// Creates a new planning via [PlanningService] and selects it.
@@ -146,6 +192,7 @@ class AlokasiController extends GetxController {
       }
       selectedPlanningId.value = created.id;
       applyVersion.value++;
+      _syncServiceState();
       return created;
     } on ApiException catch (e) {
       errorMessage.value = e.isUnauthorized
@@ -160,8 +207,59 @@ class AlokasiController extends GetxController {
     }
   }
 
+  /// Renames any planning (active or inactive) via [PlanningService] while
+  /// preserving its allocations and the currently selected active planning.
+  Future<bool> renamePlanning(
+    String planningId,
+    String newTitle, {
+    Map<String, dynamic>? testPayload,
+  }) async {
+    final trimmed = newTitle.trim();
+    if (trimmed.isEmpty) return false;
+
+    final current = planningList.firstWhereOrNull((p) => p.id == planningId);
+    if (current == null) return false;
+    if (current.title == trimmed) return true;
+
+    _cancelPendingSaveFor(planningId);
+    final revision = _bumpRevision(planningId);
+
+    isSaving.value = true;
+    errorMessage.value = null;
+    try {
+      final updated = await _service.updatePlanning(
+        current.copyWith(title: trimmed),
+        testPayload: testPayload,
+      );
+      final idx = planningList.indexWhere((p) => p.id == planningId);
+      final hasNewerLocalEdit = (_editRevisions[planningId] ?? 0) != revision;
+      if (idx != -1 && !hasNewerLocalEdit) {
+        planningList[idx] = updated;
+        if (selectedPlanningId.value == planningId) {
+          selectedPlanningId.value = updated.id;
+        }
+        planningList.refresh();
+        applyVersion.value++;
+        _syncServiceState();
+      }
+      return true;
+    } on ApiException catch (e) {
+      errorMessage.value = e.isUnauthorized
+          ? 'Sesi berakhir, silakan login ulang'
+          : e.message;
+      return false;
+    } catch (_) {
+      errorMessage.value = 'Gagal mengubah nama perencanaan alokasi';
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
   /// Deletes a planning via [PlanningService] and updates the active selection.
   Future<bool> deletePlanning(String planningId) async {
+    _cancelPendingSaveFor(planningId);
+    _editRevisions.remove(planningId);
     isSaving.value = true;
     errorMessage.value = null;
     try {
@@ -172,6 +270,7 @@ class AlokasiController extends GetxController {
             planningList.isNotEmpty ? planningList.first.id : null;
       }
       applyVersion.value++;
+      _syncServiceState();
       return true;
     } on ApiException catch (e) {
       errorMessage.value = e.isUnauthorized
@@ -201,34 +300,44 @@ class AlokasiController extends GetxController {
   void selectPlanning(String? planningId) {
     if (planningId == null || planningId == selectedPlanningId.value) return;
     if (!planningList.any((p) => p.id == planningId)) return;
+    if (_pendingSavePlanningId != null &&
+        _pendingSavePlanningId != planningId) {
+      unawaited(flushPendingSave());
+    }
     selectedPlanningId.value = planningId;
     _syncServiceState();
   }
 
   void updateAlokasi(String id, double nominal) {
+    final planning = activePlanning;
     final a = _find(id);
-    if (a == null) return;
+    if (planning == null || a == null) return;
     a.amount = nominal;
+    _bumpRevision(planning.id);
     planningList.refresh();
     _syncServiceState();
+    _scheduleSave(planning.id);
   }
 
   void toggleSelection(String id, bool? value) {
+    final planning = activePlanning;
     final a = _find(id);
-    if (a == null) return;
+    if (planning == null || a == null) return;
     final selected = value ?? false;
     a.isSelected = selected;
     if (!selected) a.amount = 0.0;
+    _bumpRevision(planning.id);
     planningList.refresh();
     _syncServiceState();
+    unawaited(savePlanning(planning.id));
   }
 
   void hideKategori(String id) => toggleSelection(id, false);
 
   // Berskala berdasarkan pendapatan pada perencanaan aktif
-  void terapkan(RekomendasiModel r) {
+  Future<bool> terapkan(RekomendasiModel r) async {
     final planning = activePlanning;
-    if (planning == null) return;
+    if (planning == null) return false;
 
     final income = monthlyIncome.value > 0 ? monthlyIncome.value : r.basis;
     final byId = {for (final a in r.skalakan(income)) a.id: a};
@@ -239,9 +348,59 @@ class AlokasiController extends GetxController {
       a.isSelected = rec != null && rec.amount > 0;
     }
     monthlyIncome.value = income;
+    _bumpRevision(planning.id);
     planningList.refresh();
     applyVersion.value++;
     _syncServiceState();
+    return savePlanning(planning.id);
+  }
+
+  int _bumpRevision(String planningId) {
+    final next = (_editRevisions[planningId] ?? 0) + 1;
+    _editRevisions[planningId] = next;
+    return next;
+  }
+
+  void _cancelPendingSaveFor(String planningId) {
+    if (_pendingSavePlanningId == planningId) {
+      _saveDebounceTimer?.cancel();
+      _saveDebounceTimer = null;
+      _pendingSavePlanningId = null;
+    }
+  }
+
+  void _scheduleSave(String planningId) {
+    final previousPending = _pendingSavePlanningId;
+    if (previousPending != null && previousPending != planningId) {
+      _saveDebounceTimer?.cancel();
+      _saveDebounceTimer = null;
+      _pendingSavePlanningId = null;
+      unawaited(savePlanning(previousPending));
+    } else {
+      _saveDebounceTimer?.cancel();
+      _saveDebounceTimer = null;
+    }
+
+    if (saveDebounceDuration <= Duration.zero) {
+      unawaited(savePlanning(planningId));
+      return;
+    }
+
+    _pendingSavePlanningId = planningId;
+    _saveDebounceTimer = Timer(saveDebounceDuration, () {
+      final targetId = _pendingSavePlanningId;
+      _saveDebounceTimer = null;
+      _pendingSavePlanningId = null;
+      if (targetId != null) {
+        unawaited(savePlanning(targetId));
+      }
+    });
+  }
+
+  @override
+  void onClose() {
+    unawaited(flushPendingSave());
+    super.onClose();
   }
 
   void _applyPlannings(List<PlanningModel> plannings) {

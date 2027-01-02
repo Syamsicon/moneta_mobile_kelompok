@@ -43,11 +43,19 @@ class RekomendasiController extends GetxController {
     }
   }
 
-  void pakai(RekomendasiModel rekomendasi) {
+  Future<void> pakai(RekomendasiModel rekomendasi) async {
     sedangDipakai.value = rekomendasi;
+    errorMessage.value = null;
     try {
-      _alokasi.terapkan(rekomendasi); 
-      Get.back();
+      final saved = await _alokasi.terapkan(rekomendasi);
+      if (saved) {
+        if (Get.key.currentState != null) {
+          Get.back();
+        }
+      } else {
+        errorMessage.value = _alokasi.errorMessage.value ??
+            'Gagal menyimpan rekomendasi alokasi';
+      }
     } finally {
       sedangDipakai.value = null;
     }
@@ -85,8 +93,8 @@ class RekomendasiController extends GetxController {
       ));
 
     if (ok != true) return;
-    
-     pakai(rekomendasi);
+
+    await pakai(rekomendasi);
   }
 
 }

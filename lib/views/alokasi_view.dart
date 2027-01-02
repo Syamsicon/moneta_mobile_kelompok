@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:moneta/controllers/alokasi_controller.dart';
+import 'package:moneta/models/planning_model.dart';
 import 'package:moneta/routes/app_routes.dart';
 import 'package:moneta/theme/app_colors.dart';
 import 'package:moneta/widgets/bottom_nav_bar.dart';
 
 class AlokasiView extends GetView<AlokasiController> {
+  static const String _addPlanValue = '__add_new_plan__';
+
   const AlokasiView({super.key});
 
   @override
@@ -187,6 +190,7 @@ class AlokasiView extends GetView<AlokasiController> {
                                   child: DropdownButton<String>(
                                     value: validValue,
                                     isExpanded: true,
+                                    borderRadius: BorderRadius.circular(12),
                                     dropdownColor: AppColors.bgSurface,
                                     hint: const Text(
                                       'Pilih perencanaan',
@@ -200,13 +204,33 @@ class AlokasiView extends GetView<AlokasiController> {
                                       Icons.keyboard_arrow_down,
                                       color: AppColors.textPrimary,
                                     ),
-                                    items: plannings
-                                        .map(
-                                          (planning) =>
-                                              DropdownMenuItem<String>(
-                                                value: planning.id,
+                                    selectedItemBuilder: (_) => [
+                                      for (final planning in plannings)
+                                        Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            planning.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      const SizedBox.shrink(),
+                                    ],
+                                    items: [
+                                      ...plannings.map(
+                                        (planning) => DropdownMenuItem<String>(
+                                          value: planning.id,
+                                          child: Row(
+                                            children: [
+                                              Expanded(
                                                 child: Text(
                                                   planning.title,
+                                                  maxLines: 1,
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: const TextStyle(
@@ -217,9 +241,105 @@ class AlokasiView extends GetView<AlokasiController> {
                                                   ),
                                                 ),
                                               ),
-                                        )
-                                        .toList(),
-                                    onChanged: controller.selectPlanning,
+                                              IconButton(
+                                                tooltip: 'Edit perencanaan',
+                                                icon: const Icon(
+                                                  Icons.edit_outlined,
+                                                  size: 18,
+                                                  color: AppColors.textMuted,
+                                                ),
+                                                padding: EdgeInsets.zero,
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      minWidth: 32,
+                                                      minHeight: 32,
+                                                    ),
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                onPressed: () {
+                                                  Navigator.of(context).pop();
+                                                  _showPlanNameDialog(
+                                                    context,
+                                                    planning: planning,
+                                                  );
+                                                },
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Hapus perencanaan',
+                                                icon: const Icon(
+                                                  Icons.delete_outline,
+                                                  size: 18,
+                                                  color: AppColors.expense,
+                                                ),
+                                                padding: EdgeInsets.zero,
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      minWidth: 32,
+                                                      minHeight: 32,
+                                                    ),
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                onPressed: () {
+                                                  Navigator.of(context).pop();
+                                                  _showDeletePlanDialog(
+                                                    context,
+                                                    planning,
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      DropdownMenuItem<String>(
+                                        value: _addPlanValue,
+                                        child: Container(
+                                          padding: const EdgeInsets.only(top: 6),
+                                          decoration: plannings.isNotEmpty
+                                              ? const BoxDecoration(
+                                                  border: Border(
+                                                    top: BorderSide(
+                                                      color: AppColors
+                                                          .borderDefault,
+                                                    ),
+                                                  ),
+                                                )
+                                              : null,
+                                          child: const Row(
+                                            children: [
+                                              Icon(
+                                                Icons.add_circle_outline,
+                                                size: 18,
+                                                color: AppColors.brandPrimary,
+                                              ),
+                                              SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  'Tambah perencanaan',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        AppColors.brandPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    onChanged: (value) {
+                                      if (value == null) return;
+                                      if (value == _addPlanValue) {
+                                        _showPlanNameDialog(context);
+                                        return;
+                                      }
+                                      controller.selectPlanning(value);
+                                    },
                                   ),
                                 ),
                               );
@@ -390,8 +510,14 @@ class AlokasiView extends GetView<AlokasiController> {
                                                   ),
                                             ),
                                             onChanged: (val) {
-                                              double amount =
-                                                  double.tryParse(val) ?? 0.0;
+                                              final digits = val.replaceAll(
+                                                RegExp(r'[^0-9]'),
+                                                '',
+                                              );
+                                              final amount = digits.isEmpty
+                                                  ? 0.0
+                                                  : (double.tryParse(digits) ??
+                                                        0.0);
                                               controller.updateAlokasi(
                                                 item.id,
                                                 amount,
@@ -427,64 +553,295 @@ class AlokasiView extends GetView<AlokasiController> {
     );
   }
 
+  Future<void> _showPlanNameDialog(
+    BuildContext context, {
+    PlanningModel? planning,
+  }) async {
+    final title = await showDialog<String>(
+      context: context,
+      builder: (_) => _PlanNameDialog(initialTitle: planning?.title),
+    );
+    if (title == null || title.trim().isEmpty) return;
+
+    if (planning == null) {
+      await controller.createPlanning(title);
+    } else {
+      await controller.renamePlanning(planning.id, title);
+    }
+  }
+
+  Future<void> _showDeletePlanDialog(
+    BuildContext context,
+    PlanningModel planning,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.bgSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: const Text(
+          'Hapus Perencanaan',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus perencanaan "${planning.title}"? Semua alokasi di dalamnya akan ikut terhapus.',
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppColors.textMuted,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textMuted,
+            ),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.expense,
+              foregroundColor: AppColors.brandOnPrimary,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await controller.deletePlanning(planning.id);
+    }
+  }
+
   void _showCategoryOverlay(BuildContext context) {
     Get.bottomSheet(
-      Container(
+      Material(
         color: AppColors.bgSurface,
-        padding: const EdgeInsets.all(16),
-        child: Wrap(
-          children: [
-            const Text(
-              'Pilih Kategori Alokasi',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const Divider(color: AppColors.borderDefault),
-            SizedBox(
-              height: 300,
-              child: Obx(() {
-                return ListView.builder(
-                  shrinkWrap: true,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  itemCount: controller.kategoriList.length,
-                  itemBuilder: (context, index) {
-                    final kat = controller.kategoriList[index];
-                    return CheckboxListTile(
-                      activeColor: AppColors.brandPrimary,
-                      checkColor: AppColors.brandOnPrimary,
-                      secondary: Icon(kat.icon, color: kat.color),
-                      title: Text(
-                        kat.name,
-                        style: const TextStyle(color: AppColors.textPrimary),
-                      ),
-                      value: kat.isSelected,
-                      onChanged: (bool? value) {
-                        controller.toggleSelection(kat.id, value);
-                      },
-                    );
-                  },
-                );
-              }),
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.brandPrimary,
-                  foregroundColor: AppColors.brandOnPrimary,
-                  elevation: 0,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Pilih Kategori Alokasi',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-                onPressed: () => Get.back(),
-                child: const Text('Selesai'),
-              ),
+                const Divider(color: AppColors.borderDefault),
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 300),
+                    child: Obx(() {
+                      if (controller.activePlanning == null) {
+                        return const Center(
+                          child: Text(
+                            'Buat atau pilih perencanaan terlebih dahulu.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.textMuted),
+                          ),
+                        );
+                      }
+
+                      return ListView.builder(
+                        shrinkWrap: true,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        itemCount: controller.kategoriList.length,
+                        itemBuilder: (context, index) {
+                          final kat = controller.kategoriList[index];
+                          return CheckboxListTile(
+                            activeColor: AppColors.brandPrimary,
+                            checkColor: AppColors.brandOnPrimary,
+                            secondary: Icon(kat.icon, color: kat.color),
+                            title: Text(
+                              kat.name,
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            value: kat.isSelected,
+                            onChanged: (bool? value) {
+                              controller.toggleSelection(kat.id, value);
+                            },
+                          );
+                        },
+                      );
+                    }),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.brandPrimary,
+                      foregroundColor: AppColors.brandOnPrimary,
+                      elevation: 0,
+                    ),
+                    onPressed: () => Get.back(),
+                    child: const Text('Selesai'),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
+      isScrollControlled: true,
+    );
+  }
+}
+
+class _PlanNameDialog extends StatefulWidget {
+  final String? initialTitle;
+
+  const _PlanNameDialog({this.initialTitle});
+
+  @override
+  State<_PlanNameDialog> createState() => _PlanNameDialogState();
+}
+
+class _PlanNameDialogState extends State<_PlanNameDialog> {
+  late final TextEditingController _titleController;
+  String? _errorText;
+
+  bool get _isEdit => widget.initialTitle != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.initialTitle ?? '');
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _titleController.text.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _errorText = 'Nama perencanaan tidak boleh kosong';
+      });
+      return;
+    }
+    Navigator.of(context).pop(trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.bgSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      title: Text(
+        _isEdit ? 'Edit Nama Perencanaan' : 'Tambah Perencanaan',
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
+      ),
+      content: TextField(
+        controller: _titleController,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        onChanged: (_) {
+          if (_errorText != null) {
+            setState(() {
+              _errorText = null;
+            });
+          }
+        },
+        style: const TextStyle(
+          fontSize: 14,
+          color: AppColors.textPrimary,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Contoh: Dana Bulanan',
+          hintStyle: const TextStyle(
+            fontSize: 14,
+            color: AppColors.textPlaceholder,
+          ),
+          errorText: _errorText,
+          isDense: true,
+          filled: true,
+          fillColor: AppColors.bgInput,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.borderInput),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.borderInput),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(
+              color: AppColors.brandPrimary,
+              width: 1.5,
+            ),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.expense),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(
+              color: AppColors.expense,
+              width: 1.5,
+            ),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 10,
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.textMuted,
+          ),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: _submit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.brandPrimary,
+            foregroundColor: AppColors.brandOnPrimary,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          child: Text(_isEdit ? 'Simpan' : 'Tambah'),
+        ),
+      ],
     );
   }
 }
