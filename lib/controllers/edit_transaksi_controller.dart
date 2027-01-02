@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import '../models/kategori_catalog.dart';
 import '../models/transaction_model.dart';
@@ -25,7 +27,14 @@ class EditTransaksiController extends PencatatanController {
     selectedLocationLongitude.value = transaksiLama.longitude;
     deskripsiController.text = transaksiLama.description ?? '';
     selectedDate.value = transaksiLama.parsedDate;
-    buktiPath.value = transaksiLama.iconUrl;
+    final rawReceipt = transaksiLama.iconUrl?.trim();
+    buktiPath.value =
+        rawReceipt == null || rawReceipt.isEmpty ? null : rawReceipt;
+    if (TransactionModel.isRemoteUrl(buktiPath.value)) {
+      buktiPreviewUrl.value = buktiPath.value;
+    } else if (TransactionModel.isStoragePath(buktiPath.value)) {
+      unawaited(_loadReceiptPreview(buktiPath.value!));
+    }
     selectedType.value = transaksiLama.transactionType;
     final resolvedKategori = transaksiLama.kategori;
     selectedKategori.value = resolvedKategori.type == selectedType.value
@@ -133,6 +142,24 @@ class EditTransaksiController extends PencatatanController {
       AppSnackbar.error('Gagal', errorMessage.value!);
     } finally {
       isSaving.value = false;
+    }
+  }
+
+  Future<void> _loadReceiptPreview(String storagePath) async {
+    isLoadingBukti.value = true;
+    try {
+      final readUrl = await transactionService.getReceiptReadUrl(storagePath);
+      if (buktiPath.value == storagePath) {
+        buktiPreviewUrl.value = readUrl;
+      }
+    } catch (_) {
+      if (buktiPath.value == storagePath) {
+        buktiPreviewUrl.value = null;
+      }
+    } finally {
+      if (buktiPath.value == storagePath) {
+        isLoadingBukti.value = false;
+      }
     }
   }
 

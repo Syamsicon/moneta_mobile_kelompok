@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:get/get.dart';
 import 'package:moneta/routes/app_routes.dart';
 
@@ -13,6 +16,8 @@ class ApiClient extends GetxService {
   Future<void> Function()? tokenClearer;
 
   bool get isInitialized => _http != null;
+
+  String? get baseUrl => _http?.baseUrl;
 
   Future<ApiClient> init({
     required String baseUrl,
@@ -67,6 +72,46 @@ class ApiClient extends GetxService {
     await _ensureAuthorizedIfNeeded(requireAuth);
     final res = await _requireHttp().post(path, body);
     return _handleResponse(res);
+  }
+
+  Future<void> putBinaryUrl(
+    String url, {
+    required List<int> bytes,
+    required String contentType,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      throw const ApiException('URL upload tidak valid');
+    }
+
+    final httpClient = HttpClient()..connectionTimeout = timeout;
+    try {
+      final request = await httpClient.putUrl(uri).timeout(timeout);
+      request.headers.set(HttpHeaders.contentTypeHeader, contentType);
+      request.contentLength = bytes.length;
+      request.add(bytes);
+      final response = await request.close().timeout(timeout);
+      final responseBody = await utf8.decodeStream(response);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        var message = 'Gagal mengunggah foto bukti ke object storage';
+        try {
+          final decoded = jsonDecode(responseBody);
+          if (decoded is Map) {
+            final serverMsg = decoded['message'] ?? decoded['error'];
+            if (serverMsg is String && serverMsg.isNotEmpty) {
+              message = serverMsg;
+            }
+          }
+        } catch (_) {
+          // Keep default message when response body is not JSON.
+        }
+        throw ApiException(message, statusCode: response.statusCode);
+      }
+    } finally {
+      httpClient.close(force: true);
+    }
   }
 
   Future<dynamic> putData(

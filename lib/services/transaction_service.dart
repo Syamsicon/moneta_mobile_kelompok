@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:get/get.dart';
 import 'package:moneta/models/transaction_model.dart';
 import 'package:moneta/network/api_client.dart';
@@ -16,6 +18,8 @@ class TransactionFetchResult {
 class TransactionService extends GetxService {
   final ApiClient? apiClient;
   final String endpoint;
+  final String receiptUploadEndpoint;
+  final String receiptReadEndpoint;
   final bool requireAuth;
   final bool useDummyFallback;
 
@@ -32,6 +36,8 @@ class TransactionService extends GetxService {
   TransactionService({
     this.apiClient,
     this.endpoint = '/transactions',
+    this.receiptUploadEndpoint = '/storage/receipts/upload-url',
+    this.receiptReadEndpoint = '/storage/receipts/read-url',
     this.requireAuth = true,
     this.useDummyFallback = true,
     this.testFetcher,
@@ -138,6 +144,154 @@ class TransactionService extends GetxService {
     }
   }
 
+  /// Upload foto bukti transaksi ke object storage lewat alur signed URL:
+  /// 1. `POST /storage/receipts/upload-url` untuk mendapatkan `signedUrl` & `path`,
+  /// 2. `PUT <signedUrl>` dengan raw bytes file dan `Content-Type` sesuai mimeType.
+  /// Mengembalikan `path` yang disimpan pada `receipt_image_url`.
+  Future<String?> uploadReceipt(
+    String filePath, {
+    String? transactionDate,
+  }) async {
+    final result = await _uploadReceiptInternal(
+      filePath,
+      transactionDate: transactionDate,
+    );
+    return result.value;
+  }
+
+  /// Meminta signed read URL sementara (`GET /storage/receipts/read-url`) untuk
+  /// menampilkan foto bukti dari bucket privat.
+  Future<String?> getReceiptReadUrl(String storagePath) async {
+    final trimmed = storagePath.trim();
+    if (trimmed.isEmpty) return null;
+    if (TransactionModel.isRemoteUrl(trimmed)) return trimmed;
+
+    final client = _client;
+    if (client == null || !client.isInitialized) return null;
+
+    final raw = await client.getData(
+      receiptReadEndpoint,
+      query: {'path': trimmed},
+      requireAuth: requireAuth,
+    );
+    final map = _extractMap(raw);
+    if (map == null) return null;
+    final url =
+        (map['url'] ?? map['signedUrl'] ?? map['signed_url'])?.toString().trim();
+    return TransactionModel.isRemoteUrl(url) ? url : null;
+  }
+
+  Future<({String? value, bool isLocalFallback})> _uploadReceiptInternal(
+    String filePath, {
+    String? transactionDate,
+  }) async {
+    final trimmed = filePath.trim();
+    if (trimmed.isEmpty) return (value: null, isLocalFallback: false);
+    if (TransactionModel.isRemoteUrl(trimmed) ||
+        TransactionModel.isStoragePath(trimmed)) {
+      return (value: trimmed, isLocalFallback: false);
+    }
+
+    final file = File(trimmed);
+    if (!await file.exists()) {
+      throw const ApiException('File foto bukti tidak ditemukan');
+    }
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      throw const ApiException('File foto bukti kosong');
+    }
+
+    final client = _client;
+    if (client == null || !client.isInitialized) {
+      if (useDummyFallback) return (value: trimmed, isLocalFallback: true);
+      throw const ApiException('ApiClient belum diinisialisasi');
+    }
+
+    final parts = trimmed.split(RegExp(r'[/\\]'));
+    final rawFileName =
+        parts.isNotEmpty && parts.last.isNotEmpty ? parts.last : 'receipt.jpg';
+    final fileName = _clampFileName(rawFileName, maxLength: 120);
+    final lowerName = fileName.toLowerCase();
+    final mimeType = lowerName.endsWith('.png')
+        ? 'image/png'
+        : (lowerName.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+
+    final uploadUrlBody = <String, dynamic>{
+      'mimeType': mimeType,
+      'fileName': fileName,
+      if (transactionDate != null && transactionDate.trim().isNotEmpty)
+        'transactionDate': transactionDate.trim(),
+    };
+
+    try {
+      final raw = await client.postData(
+        receiptUploadEndpoint,
+        body: uploadUrlBody,
+        requireAuth: requireAuth,
+      );
+      final uploadInfo = _extractSignedUploadInfo(raw);
+      await client.putBinaryUrl(
+        uploadInfo.signedUrl,
+        bytes: bytes,
+        contentType: mimeType,
+      );
+      return (value: uploadInfo.path, isLocalFallback: false);
+    } on ApiException catch (e) {
+      if (e.isUnauthorized || e.statusCode != null || !useDummyFallback) {
+        rethrow;
+      }
+      return (value: trimmed, isLocalFallback: true);
+    } catch (_) {
+      if (!useDummyFallback) rethrow;
+      return (value: trimmed, isLocalFallback: true);
+    }
+  }
+
+  String _clampFileName(String fileName, {required int maxLength}) {
+    if (fileName.length <= maxLength) return fileName;
+    final dotIndex = fileName.lastIndexOf('.');
+    if (dotIndex > 0 && dotIndex < fileName.length - 1) {
+      final ext = fileName.substring(dotIndex);
+      final maxBase = maxLength - ext.length;
+      if (maxBase > 0) {
+        return '${fileName.substring(0, maxBase)}$ext';
+      }
+    }
+    return fileName.substring(0, maxLength);
+  }
+
+  Future<({TransactionModel transaction, bool isLocalFallback})>
+      _prepareTransactionForWrite(TransactionModel transaction) async {
+    final rawReceipt = transaction.iconUrl?.trim() ?? '';
+    if (rawReceipt.isEmpty) {
+      return (
+        transaction: transaction.copyWith(clearIconUrl: true),
+        isLocalFallback: false,
+      );
+    }
+    if (TransactionModel.isRemoteUrl(rawReceipt) ||
+        TransactionModel.isStoragePath(rawReceipt)) {
+      return (
+        transaction: transaction.copyWith(iconUrl: rawReceipt),
+        isLocalFallback: false,
+      );
+    }
+    final uploaded = await _uploadReceiptInternal(
+      rawReceipt,
+      transactionDate: transaction.date,
+    );
+    if (uploaded.value == null || uploaded.value!.isEmpty) {
+      return (
+        transaction: transaction.copyWith(clearIconUrl: true),
+        isLocalFallback: false,
+      );
+    }
+    return (
+      transaction: transaction.copyWith(iconUrl: uploaded.value),
+      isLocalFallback: uploaded.isLocalFallback,
+    );
+  }
+
   /// Buat transaksi baru.
   Future<TransactionModel> createTransaction(
     TransactionModel transaction, {
@@ -150,13 +304,16 @@ class TransactionService extends GetxService {
       return created;
     }
 
+    final preparedResult = await _prepareTransactionForWrite(transaction);
+    final prepared = preparedResult.transaction;
+
     final client = _client;
     if (client == null || !client.isInitialized) {
       if (useDummyFallback) {
         final cache = _ensureFallbackCache();
-        _upsertInList(cache, transaction, insertAtStart: true);
+        _upsertInList(cache, prepared, insertAtStart: true);
         _syncTransactions(cache);
-        return transaction;
+        return prepared;
       }
       throw const ApiException('ApiClient belum diinisialisasi');
     }
@@ -164,25 +321,28 @@ class TransactionService extends GetxService {
     try {
       final raw = await client.postData(
         endpoint,
-        body: _writePayload(transaction),
+        body: _writePayload(
+          prepared,
+          stripLocalReceipt: preparedResult.isLocalFallback,
+        ),
         requireAuth: requireAuth,
       );
-      final created = parseTransactionItem(raw, fallback: transaction);
+      final created = parseTransactionItem(raw, fallback: prepared);
       _upsertInList(transactions, created, insertAtStart: true);
       transactions.refresh();
       return created;
     } on ApiException catch (e) {
       if (e.isUnauthorized || !useDummyFallback) rethrow;
       final cache = _ensureFallbackCache();
-      _upsertInList(cache, transaction, insertAtStart: true);
+      _upsertInList(cache, prepared, insertAtStart: true);
       _syncTransactions(cache);
-      return transaction;
+      return prepared;
     } catch (_) {
       if (!useDummyFallback) rethrow;
       final cache = _ensureFallbackCache();
-      _upsertInList(cache, transaction, insertAtStart: true);
+      _upsertInList(cache, prepared, insertAtStart: true);
       _syncTransactions(cache);
-      return transaction;
+      return prepared;
     }
   }
 
@@ -198,39 +358,45 @@ class TransactionService extends GetxService {
       return updated;
     }
 
+    final preparedResult = await _prepareTransactionForWrite(transaction);
+    final prepared = preparedResult.transaction;
+
     final client = _client;
     if (client == null || !client.isInitialized) {
       if (useDummyFallback) {
         final cache = _ensureFallbackCache();
-        _upsertInList(cache, transaction);
+        _upsertInList(cache, prepared);
         _syncTransactions(cache);
-        return transaction;
+        return prepared;
       }
       throw const ApiException('ApiClient belum diinisialisasi');
     }
 
     try {
       final raw = await client.putData(
-        '$endpoint/${transaction.id}',
-        body: _writePayload(transaction),
+        '$endpoint/${prepared.id}',
+        body: _writePayload(
+          prepared,
+          stripLocalReceipt: preparedResult.isLocalFallback,
+        ),
         requireAuth: requireAuth,
       );
-      final updated = parseTransactionItem(raw, fallback: transaction);
+      final updated = parseTransactionItem(raw, fallback: prepared);
       _upsertInList(transactions, updated);
       transactions.refresh();
       return updated;
     } on ApiException catch (e) {
       if (e.isUnauthorized || !useDummyFallback) rethrow;
       final cache = _ensureFallbackCache();
-      _upsertInList(cache, transaction);
+      _upsertInList(cache, prepared);
       _syncTransactions(cache);
-      return transaction;
+      return prepared;
     } catch (_) {
       if (!useDummyFallback) rethrow;
       final cache = _ensureFallbackCache();
-      _upsertInList(cache, transaction);
+      _upsertInList(cache, prepared);
       _syncTransactions(cache);
-      return transaction;
+      return prepared;
     }
   }
 
@@ -290,20 +456,49 @@ class TransactionService extends GetxService {
   }) {
     final map = _extractMap(raw);
     if (map != null) {
-      return TransactionModel.fromJson(map);
+      final parsed = TransactionModel.fromJson(map);
+      final hasReceiptKey = map.containsKey('receipt_image_url') ||
+          map.containsKey('receiptImageUrl') ||
+          map.containsKey('receipt_url') ||
+          map.containsKey('icon_url') ||
+          map.containsKey('iconUrl');
+      if (!hasReceiptKey && fallback?.iconUrl != null) {
+        return parsed.copyWith(iconUrl: fallback!.iconUrl);
+      }
+      return parsed;
     }
     if (fallback != null) return fallback;
     throw const ApiException('Format respons transaksi tidak valid');
   }
 
-  Map<String, dynamic> _writePayload(TransactionModel transaction) {
+  Map<String, dynamic> _writePayload(
+    TransactionModel transaction, {
+    bool stripLocalReceipt = false,
+  }) {
     final payload = Map<String, dynamic>.from(transaction.toJson());
     payload.remove('id');
     payload.remove('icon_url');
     payload.remove('merchant_name');
     payload.remove('kategoriId');
     payload.remove('date');
+    if (stripLocalReceipt) {
+      payload['receipt_image_url'] = null;
+    }
     return payload;
+  }
+
+  ({String signedUrl, String path}) _extractSignedUploadInfo(dynamic raw) {
+    final map = _extractMap(raw);
+    if (map == null) {
+      throw const ApiException('Respons upload URL tidak valid');
+    }
+    final signedUrl =
+        (map['signedUrl'] ?? map['signed_url'])?.toString().trim() ?? '';
+    final path = map['path']?.toString().trim() ?? '';
+    if (!TransactionModel.isRemoteUrl(signedUrl) || path.isEmpty) {
+      throw const ApiException('Respons upload URL tidak valid');
+    }
+    return (signedUrl: signedUrl, path: path);
   }
 
   List<dynamic> _extractList(dynamic raw) {

@@ -41,6 +41,8 @@ class PencatatanController extends GetxController {
   final selectedLocationLongitude = RxnDouble();
   final isAdvancedOpen = false.obs;
   final buktiPath = RxnString();
+  final buktiPreviewUrl = RxnString();
+  final isLoadingBukti = false.obs;
   final isSaving = false.obs;
   final errorMessage = RxnString();
 
@@ -141,6 +143,8 @@ class PencatatanController extends GetxController {
         }
 
         buktiPath.value = compressedPath;
+        buktiPreviewUrl.value = null;
+        isLoadingBukti.value = false;
         // TODO(temp): remove TempPhotoSizeLogger after checking photo sizes.
         if (compressedPath != foto.path) {
           unawaited(
@@ -166,6 +170,8 @@ class PencatatanController extends GetxController {
 
   void hapusFoto() {
     buktiPath.value = null;
+    buktiPreviewUrl.value = null;
+    isLoadingBukti.value = false;
   }
 
   void pilihLokasiDummy() {

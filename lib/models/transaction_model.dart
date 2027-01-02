@@ -34,6 +34,23 @@ class TransactionModel {
   KategoriModel get kategori =>
       KategoriCatalog.byId(kategoriId, isIncome: isIncome);
 
+  static final RegExp _storagePathRegex = RegExp(
+    r'^[^/\\]+/\d{4}/(0[1-9]|1[0-2])/[^/\\]+\.(jpg|png|webp)$',
+  );
+
+  static bool isRemoteUrl(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) return false;
+    final uri = Uri.tryParse(trimmed);
+    return uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+  }
+
+  static bool isStoragePath(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) return false;
+    return _storagePathRegex.hasMatch(trimmed);
+  }
+
   TransactionModel copyWith({
     String? id,
     String? merchantName,
@@ -41,6 +58,7 @@ class TransactionModel {
     String? location,
     double? amount,
     String? iconUrl,
+    bool clearIconUrl = false,
     String? description,
     String? kategoriId,
     double? latitude,
@@ -52,7 +70,7 @@ class TransactionModel {
       date: date ?? this.date,
       location: location ?? this.location,
       amount: amount ?? this.amount,
-      iconUrl: iconUrl ?? this.iconUrl,
+      iconUrl: clearIconUrl ? null : (iconUrl ?? this.iconUrl),
       description: description ?? this.description,
       kategoriId: kategoriId ?? this.kategoriId,
       latitude: latitude ?? this.latitude,
@@ -139,6 +157,16 @@ class TransactionModel {
       location = rawLocation.toString();
     }
 
+    final rawReceipt = (json['receipt_image_url'] ??
+            json['receiptImageUrl'] ??
+            json['receipt_url'] ??
+            json['icon_url'] ??
+            json['iconUrl'])
+        ?.toString()
+        .trim();
+    final normalizedReceiptUrl =
+        rawReceipt == null || rawReceipt.isEmpty ? null : rawReceipt;
+
     return TransactionModel(
       id: json['id']?.toString() ?? '',
       merchantName:
@@ -151,9 +179,7 @@ class TransactionModel {
           .toString(),
       location: location,
       amount: normalizedAmount,
-      iconUrl:
-          (json['icon_url'] ?? json['iconUrl'] ?? json['receipt_url'])
-              ?.toString(),
+      iconUrl: normalizedReceiptUrl,
       description: (json['description'] ?? json['note'])?.toString(),
       kategoriId: resolvedCategoryId,
       latitude: latitude,
@@ -163,6 +189,9 @@ class TransactionModel {
 
   Map<String, dynamic> toJson() {
     final positiveAmount = amount.abs();
+    final rawReceipt = iconUrl?.trim();
+    final normalizedReceiptUrl =
+        rawReceipt == null || rawReceipt.isEmpty ? null : rawReceipt;
     final locationPayload =
         location.trim().isEmpty && latitude == null && longitude == null
             ? null
@@ -185,6 +214,7 @@ class TransactionModel {
       'amount': double.parse(positiveAmount.toStringAsFixed(2)),
       'merchant_name': merchantName,
       'category_id': kategoriId,
+      'receipt_image_url': normalizedReceiptUrl,
       if (description != null) 'description': description,
     };
   }

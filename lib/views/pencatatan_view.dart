@@ -12,6 +12,7 @@ import 'package:flutter_osm_plugin/flutter_osm_plugin.dart' as osm;
 import '../controllers/edit_transaksi_controller.dart';
 import '../controllers/pencatatan_controller.dart';
 import '../models/kategori_model.dart';
+import '../models/transaction_model.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/custom_button.dart';
@@ -26,6 +27,84 @@ class PencatatanView extends GetView<PencatatanController> {
   PencatatanController get controller => isEdit
       ? Get.find<EditTransaksiController>()
       : Get.find<PencatatanController>();
+
+  Widget _buildBuktiPreview(
+    String path, {
+    String? previewUrl,
+    bool isLoading = false,
+  }) {
+    if (isLoading) {
+      return const Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppColors.brandPrimary,
+          ),
+        ),
+      );
+    }
+
+    final remoteUrl = TransactionModel.isRemoteUrl(previewUrl)
+        ? previewUrl!
+        : (TransactionModel.isRemoteUrl(path) ? path : null);
+    if (remoteUrl != null) {
+      return Image.network(
+        remoteUrl,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return const Center(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.brandPrimary,
+              ),
+            ),
+          );
+        },
+        errorBuilder: (_, _, _) => _buildBuktiErrorPlaceholder(),
+      );
+    }
+
+    if (TransactionModel.isStoragePath(path)) {
+      return _buildBuktiErrorPlaceholder();
+    }
+
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => _buildBuktiErrorPlaceholder(),
+    );
+  }
+
+  Widget _buildBuktiErrorPlaceholder() {
+    return Container(
+      color: AppColors.bgInput,
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.broken_image_outlined,
+            size: 24,
+            color: AppColors.textMuted,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Gagal memuat foto bukti',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -411,6 +490,8 @@ class PencatatanView extends GetView<PencatatanController> {
         const SizedBox(height: 6),
         Obx(() {
           final path = controller.buktiPath.value;
+          final previewUrl = controller.buktiPreviewUrl.value;
+          final isLoading = controller.isLoadingBukti.value;
           return InkWell(
             onTap: _showPilihSumberFoto,
             borderRadius: BorderRadius.circular(8),
@@ -464,7 +545,11 @@ class PencatatanView extends GetView<PencatatanController> {
                   : Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.file(File(path), fit: BoxFit.cover),
+                        _buildBuktiPreview(
+                          path,
+                          previewUrl: previewUrl,
+                          isLoading: isLoading,
+                        ),
                         Positioned(
                           top: 8,
                           right: 8,
